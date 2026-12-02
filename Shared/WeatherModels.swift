@@ -1,0 +1,269 @@
+import Foundation
+
+struct WeatherCity: Codable, Equatable, Identifiable, Sendable {
+    let id: Int
+    let name: String
+    let region: String?
+    let country: String?
+    let latitude: Double
+    let longitude: Double
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, country, latitude, longitude
+        case region = "admin1"
+    }
+
+    var subtitle: String {
+        [region, country].compactMap { $0 }.filter { $0 != name }.joined(separator: " · ")
+    }
+}
+
+enum WeatherCondition: Equatable, Sendable {
+    case clear, partlyCloudy, overcast, fog, rain, snow, storm, unknown
+
+    init(code: Int?) {
+        switch code ?? -1 {
+        case 0: self = .clear
+        case 1, 2: self = .partlyCloudy
+        case 3: self = .overcast
+        case 45, 48: self = .fog
+        case 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82: self = .rain
+        case 71, 73, 75, 77, 85, 86: self = .snow
+        case 95, 96, 99: self = .storm
+        default: self = .unknown
+        }
+    }
+
+    var name: String {
+        switch self {
+        case .clear: "晴"
+        case .partlyCloudy: "多云"
+        case .overcast: "阴"
+        case .fog: "雾"
+        case .rain: "雨"
+        case .snow: "雪"
+        case .storm: "雷雨"
+        case .unknown: "天气状况未知"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .clear: "sun.max"
+        case .partlyCloudy: "cloud.sun"
+        case .overcast: "cloud"
+        case .fog: "cloud.fog"
+        case .rain: "cloud.rain"
+        case .snow: "cloud.snow"
+        case .storm: "cloud.bolt.rain"
+        case .unknown: "cloud"
+        }
+    }
+}
+
+struct WeatherHour: Codable, Equatable, Sendable {
+    let date: Date
+    let temperature: Double
+    let apparentTemperature: Double
+    /// Kilometers per hour. A missing gust uses the sustained wind speed.
+    let windSpeed: Double
+    let windGust: Double
+    /// Percent from 0 to 100, when available.
+    let rainChance: Int?
+    /// Millimeters of rain, when available.
+    let rainAmount: Double?
+    let uvIndex: Double?
+    let conditionCode: Int?
+
+    var condition: WeatherCondition { WeatherCondition(code: conditionCode) }
+}
+
+struct WeatherForecast: Codable, Equatable, Sendable {
+    static let maximumAge: TimeInterval = 36 * 3600
+
+    let city: WeatherCity
+    let timeZoneIdentifier: String
+    let fetchedAt: Date
+    let hours: [WeatherHour]
+
+    var freshUntil: Date { fetchedAt.addingTimeInterval(Self.maximumAge) }
+}
+
+enum WarmthPreference: String, Codable, CaseIterable, Hashable, Identifiable, Sendable {
+    case runsCold, balanced, runsWarm
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .runsCold: "怕冷"
+        case .balanced: "适中"
+        case .runsWarm: "怕热"
+        }
+    }
+
+    var adjustment: Double {
+        switch self {
+        case .runsCold: -2
+        case .balanced: 0
+        case .runsWarm: 2
+        }
+    }
+}
+
+struct ReminderPreferences: Codable, Equatable, Sendable {
+    var morningEnabled = true
+    var changesEnabled = true
+    var morningHour = 7
+    var morningMinute = 30
+    var warmth: WarmthPreference = .balanced
+
+    var hasReminders: Bool { morningEnabled || changesEnabled }
+}
+
+enum ClothingLayer: Int, Codable, Comparable, Sendable {
+    case shortSleeves, longSleeves, sweater, lightJacket, warmCoat, downJacket
+
+    static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
+
+    var title: String {
+        switch self {
+        case .shortSleeves: "短袖"
+        case .longSleeves: "薄长袖"
+        case .sweater: "长袖加卫衣"
+        case .lightJacket: "薄外套"
+        case .warmCoat: "保暖外套"
+        case .downJacket: "羽绒服"
+        }
+    }
+}
+
+enum PrecipitationAdvice: String, Codable, Equatable, Sendable {
+    case none, rain, snow
+
+    var item: String? {
+        switch self {
+        case .none: nil
+        case .rain: "带雨具"
+        case .snow: "穿防水鞋"
+        }
+    }
+}
+
+struct OutfitAdvice: Codable, Equatable, Sendable {
+    let layer: ClothingLayer
+    let windproof: Bool
+    let precipitation: PrecipitationAdvice
+    let sunProtection: Bool
+
+    var clothing: String {
+        if windproof {
+            return layer <= .lightJacket ? "防风外套" : "\(layer.title)（选防风款）"
+        }
+        return layer.title
+    }
+
+    var accessories: [String] {
+        [precipitation.item, sunProtection ? "注意防晒" : nil].compactMap { $0 }
+    }
+}
+
+struct OutfitSnapshot: Codable, Equatable, Identifiable, Sendable {
+    let hour: WeatherHour
+    let outfit: OutfitAdvice
+
+    var id: Date { hour.date }
+}
+
+enum ReminderKind: String, Codable, Equatable, Sendable {
+    case morning, layer, rain, sun
+
+    var symbol: String {
+        switch self {
+        case .morning: "sunrise"
+        case .layer: "wind"
+        case .rain: "cloud.rain"
+        case .sun: "sun.max"
+        }
+    }
+}
+
+struct WeatherReminder: Codable, Equatable, Identifiable, Sendable {
+    let id: String
+    let kind: ReminderKind
+    let actionIDs: [String]
+    let triggerAt: Date
+    let title: String
+    let body: String
+    var compactAction: String? = nil
+}
+
+struct ReminderPlan: Codable, Equatable, Sendable {
+    static let contextKey = "weatherWear.reminderPlan.v1"
+    static let notificationPrefix = "weatherWear.forecast."
+
+    let cityName: String?
+    let timeZoneIdentifier: String?
+    let generatedAt: Date
+    let fetchedAt: Date?
+    let validUntil: Date?
+    let todaySummary: String?
+    let outlook: [OutfitSnapshot]
+    let reminders: [WeatherReminder]
+
+    static func empty(cityName: String?, at date: Date) -> Self {
+        Self(
+            cityName: cityName, timeZoneIdentifier: nil, generatedAt: date, fetchedAt: nil,
+            validUntil: nil, todaySummary: nil, outlook: [], reminders: []
+        )
+    }
+
+    var current: OutfitSnapshot? { snapshot(at: generatedAt) }
+
+    func snapshot(at date: Date) -> OutfitSnapshot? {
+        guard let validUntil, date < validUntil else { return nil }
+        return outlook.last { $0.hour.date <= date && date.timeIntervalSince($0.hour.date) < 3600 }
+    }
+
+    func pending(at now: Date, handledIDs: Set<String> = []) -> [WeatherReminder] {
+        guard let validUntil, now < validUntil else { return [] }
+        return reminders.filter { reminder in
+            reminder.triggerAt > now && reminder.triggerAt < validUntil
+                && !reminder.actionIDs.allSatisfy(handledIDs.contains)
+        }
+    }
+}
+
+enum WeatherDisplay {
+    static func calendar(in zone: TimeZone) -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        return calendar
+    }
+
+    static func clock(_ date: Date, in zone: TimeZone) -> String {
+        text(date, in: zone, format: "HH:mm")
+    }
+
+    static func upcoming(_ date: Date, in zone: TimeZone, now: Date = .now) -> String {
+        let calendar = Self.calendar(in: zone)
+        if calendar.isDate(date, inSameDayAs: now) {
+            return clock(date, in: zone)
+        }
+        if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now),
+           calendar.isDate(date, inSameDayAs: tomorrow) {
+            return "明天 \(clock(date, in: zone))"
+        }
+        return text(date, in: zone, format: "M月d日 HH:mm")
+    }
+
+    static func degrees(_ value: Double) -> String { "\(Int(value.rounded()))°" }
+
+    private static func text(_ date: Date, in zone: TimeZone, format: String) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_Hans_CN")
+        formatter.timeZone = zone
+        formatter.dateFormat = format
+        return formatter.string(from: date)
+    }
+}

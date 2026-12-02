@@ -1,0 +1,861 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+		28CFC6D738C1ECD810808D4D /* Assets.xcassets in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = B2B68E549B1172AF29D39DF5 /* Assets.xcassets */;
+		};
+		A6242FB3531887D56DD007AC /* Assets.xcassets in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = 324FCE0AEE982E57C14057AF /* Assets.xcassets */;
+		};
+		44B7C264AFBADDFDC88049E5 /* CityPickerView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 0D27634CAC3453242F6B0B9F /* CityPickerView.swift */;
+		};
+		7F7C3E73D51AA79AF73FD97F /* Cumulus-LICENSE.txt in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = 8980A1FC5A03F8182C421BB6 /* Cumulus-LICENSE.txt */;
+		};
+		BAB192A54E3E1D1FC4A64DFF /* Cumulus-LICENSE.txt in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = 8980A1FC5A03F8182C421BB6 /* Cumulus-LICENSE.txt */;
+		};
+		A62A8131B3696D97476EFE8E /* OpenMeteoClient.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = DCD8B852D83DE741B4AF5AE7 /* OpenMeteoClient.swift */;
+		};
+		DCC431AB34E951598E574F3A /* OutfitRules.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 6A3B88508C9FC8D2982E767C /* OutfitRules.swift */;
+		};
+		8ADBE5F0B533CEC099D5D745 /* PhoneConnection.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = DCEEC043E48BCDCF9987A60A /* PhoneConnection.swift */;
+		};
+		F91256B1E9EB51EF278CEBA8 /* PhoneStore.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = AEA26F3D6A776230D32002D0 /* PhoneStore.swift */;
+		};
+		FFC4B84981C76C8C1935C9FA /* ReminderPlanner.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 0A54384EB482D4A04BAE5997 /* ReminderPlanner.swift */;
+		};
+		02471DBBD794A4684FA9C9D3 /* ReminderSettingsView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 6AC01E91C1D5EE66C15F6ED4 /* ReminderSettingsView.swift */;
+		};
+		CCF4D69A2489FFF7F1C4ADEF /* TodayView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 59011756A92113C0BF21C455 /* TodayView.swift */;
+		};
+		D2B75E1AE3131A334BD53E4F /* WatchNotifications.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 5E80386F797658BE0FC6BD68 /* WatchNotifications.swift */;
+		};
+		AB01D843A6434CC63C83951E /* WatchStore.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = BBDE23BD091DAA6F2203BE5D /* WatchStore.swift */;
+		};
+		F07936580267976D97190714 /* WatchTodayView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 35E46B4B5EF906EA79CAF5BE /* WatchTodayView.swift */;
+		};
+		49A75780BBC31D07B7DBE936 /* WatchWidgetCache.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 758A0C7701C8E1256F8956A4 /* WatchWidgetCache.swift */;
+		};
+		0436973EDAC69F64181325B6 /* WatchWidgetCache.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 758A0C7701C8E1256F8956A4 /* WatchWidgetCache.swift */;
+		};
+		38AD02056AE4F36900CFBF60 /* WatchWidgetCardView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 322AD1FC02544253CBD852BD /* WatchWidgetCardView.swift */;
+		};
+		A3C0CEFE98F6D7879B2FE068 /* WatchWidgetSnapshot.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = BEB8F34848670BE0197950EE /* WatchWidgetSnapshot.swift */;
+		};
+		0DAC23C7DAEA36DF647EEE01 /* WatchWidgetSnapshot.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = BEB8F34848670BE0197950EE /* WatchWidgetSnapshot.swift */;
+		};
+		D6B850B82DEA10BC7C300A2E /* WeatherModels.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 1716387E7520E6BCAFA4BFA8 /* WeatherModels.swift */;
+		};
+		02BAEC1E7687921E04011822 /* WeatherModels.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 1716387E7520E6BCAFA4BFA8 /* WeatherModels.swift */;
+		};
+		AB9B1F34687F18281B305AC7 /* WeatherModels.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 1716387E7520E6BCAFA4BFA8 /* WeatherModels.swift */;
+		};
+		89B0988B01A2786FD49058CA /* WeatherWearApp.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = CA0206C186A6C73A4DE1776D /* WeatherWearApp.swift */;
+		};
+		2D7DF87068914CBFF01400BF /* WeatherWearWatch.app in Embed Watch Content */ = {
+			isa = PBXBuildFile;
+			fileRef = B43E5FA229C76659971701A5 /* WeatherWearWatch.app */;
+			settings = {
+				ATTRIBUTES = (
+					RemoveHeadersOnCopy,
+				);
+			};
+		};
+		6F133488F9FBC16CF1037EE9 /* WeatherWearWatchApp.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = CCF8468E03345C345B6E67E9 /* WeatherWearWatchApp.swift */;
+		};
+		874C008267AE8F79F8EB039D /* WeatherWearWidget.appex in Embed Foundation Extensions */ = {
+			isa = PBXBuildFile;
+			fileRef = 29C88050BC206EFB85AEF2C9 /* WeatherWearWidget.appex */;
+			settings = {
+				ATTRIBUTES = (
+					RemoveHeadersOnCopy,
+				);
+			};
+		};
+		9276F44835B1474E200215AC /* WeatherWearWidget.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = F46B281E4C90152A250F579E /* WeatherWearWidget.swift */;
+		};
+		83386302B92DDEF2297A0002 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 98F54143AB4E86B28C3AFEE0 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 745398E830CA74AD4695E200 /* WeatherWearWatch */;
+			remoteInfo = WeatherWearWatch;
+		};
+		E57724F2000804436342CA1C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 98F54143AB4E86B28C3AFEE0 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0BCCA62257811BBE29A25A00 /* WeatherWearWidget */;
+			remoteInfo = WeatherWearWidget;
+		};
+		30CBAE1CDB46885E47D4AA82 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				874C008267AE8F79F8EB039D /* WeatherWearWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		61828E8A0D635134B1D733F0 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				2D7DF87068914CBFF01400BF /* WeatherWearWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B2B68E549B1172AF29D39DF5 /* Assets.xcassets */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = folder.assetcatalog;
+			path = Assets.xcassets;
+			sourceTree = "<group>";
+		};
+		324FCE0AEE982E57C14057AF /* Assets.xcassets */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = folder.assetcatalog;
+			path = Assets.xcassets;
+			sourceTree = "<group>";
+		};
+		0D27634CAC3453242F6B0B9F /* CityPickerView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = CityPickerView.swift;
+			sourceTree = "<group>";
+		};
+		8980A1FC5A03F8182C421BB6 /* Cumulus-LICENSE.txt */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text;
+			path = "Cumulus-LICENSE.txt";
+			sourceTree = "<group>";
+		};
+		271024C696BB62B4B7496EA6 /* Identity.xcconfig */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.xcconfig;
+			path = Identity.xcconfig;
+			sourceTree = "<group>";
+		};
+		6C190D6CD902025F39E4312B /* Info.plist */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = Info.plist;
+			sourceTree = "<group>";
+		};
+		8364F2C1314C8B21C9A9DC6A /* Info.plist */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = Info.plist;
+			sourceTree = "<group>";
+		};
+		C68C987209FC5DD1202258F3 /* Info.plist */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = Info.plist;
+			sourceTree = "<group>";
+		};
+		DCD8B852D83DE741B4AF5AE7 /* OpenMeteoClient.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = OpenMeteoClient.swift;
+			sourceTree = "<group>";
+		};
+		6A3B88508C9FC8D2982E767C /* OutfitRules.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = OutfitRules.swift;
+			sourceTree = "<group>";
+		};
+		DCEEC043E48BCDCF9987A60A /* PhoneConnection.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = PhoneConnection.swift;
+			sourceTree = "<group>";
+		};
+		AEA26F3D6A776230D32002D0 /* PhoneStore.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = PhoneStore.swift;
+			sourceTree = "<group>";
+		};
+		0A54384EB482D4A04BAE5997 /* ReminderPlanner.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = ReminderPlanner.swift;
+			sourceTree = "<group>";
+		};
+		6AC01E91C1D5EE66C15F6ED4 /* ReminderSettingsView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = ReminderSettingsView.swift;
+			sourceTree = "<group>";
+		};
+		59011756A92113C0BF21C455 /* TodayView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = TodayView.swift;
+			sourceTree = "<group>";
+		};
+		5E80386F797658BE0FC6BD68 /* WatchNotifications.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = WatchNotifications.swift;
+			sourceTree = "<group>";
+		};
+		BBDE23BD091DAA6F2203BE5D /* WatchStore.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = WatchStore.swift;
+			sourceTree = "<group>";
+		};
+		35E46B4B5EF906EA79CAF5BE /* WatchTodayView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = WatchTodayView.swift;
+			sourceTree = "<group>";
+		};
+		758A0C7701C8E1256F8956A4 /* WatchWidgetCache.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = WatchWidgetCache.swift;
+			sourceTree = "<group>";
+		};
+		322AD1FC02544253CBD852BD /* WatchWidgetCardView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = WatchWidgetCardView.swift;
+			sourceTree = "<group>";
+		};
+		BEB8F34848670BE0197950EE /* WatchWidgetSnapshot.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = WatchWidgetSnapshot.swift;
+			sourceTree = "<group>";
+		};
+		1716387E7520E6BCAFA4BFA8 /* WeatherModels.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = WeatherModels.swift;
+			sourceTree = "<group>";
+		};
+		7B0BACC66B2DE6B03152A6D2 /* WeatherWear.app */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = WeatherWear.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		CA0206C186A6C73A4DE1776D /* WeatherWearApp.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = WeatherWearApp.swift;
+			sourceTree = "<group>";
+		};
+		B43E5FA229C76659971701A5 /* WeatherWearWatch.app */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = WeatherWearWatch.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		CB1D08B2A18DF4BDBBD191EA /* WeatherWearWatch.entitlements */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.entitlements;
+			path = WeatherWearWatch.entitlements;
+			sourceTree = "<group>";
+		};
+		CCF8468E03345C345B6E67E9 /* WeatherWearWatchApp.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = WeatherWearWatchApp.swift;
+			sourceTree = "<group>";
+		};
+		29C88050BC206EFB85AEF2C9 /* WeatherWearWidget.appex */ = {
+			isa = PBXFileReference;
+			explicitFileType = "wrapper.app-extension";
+			includeInIndex = 0;
+			path = WeatherWearWidget.appex;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		575E24AF9CD3F88C7F70150F /* WeatherWearWidget.entitlements */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.entitlements;
+			path = WeatherWearWidget.entitlements;
+			sourceTree = "<group>";
+		};
+		F46B281E4C90152A250F579E /* WeatherWearWidget.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = WeatherWearWidget.swift;
+			sourceTree = "<group>";
+		};
+		B96EDCCB283C43BC895C872E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E91F4AB9D010B114FC9331A5 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5EC601EB612F84105677DFFB /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5619E268CFFE28118C19FC6A /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				271024C696BB62B4B7496EA6 /* Identity.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		ADCF10F76EBF2A74473E9DC4 /* PBXGroup */ = {
+			isa = PBXGroup;
+			children = (
+				44C7E229889FE9D1BB841A79 /* Shared */,
+				D5B7D81498055D622F619548 /* iPhone */,
+				092F785130F95D4567887437 /* Watch */,
+				C832A0ACE90BC7754F0EFFBE /* WatchWidget */,
+				04B11DE0473D3D3B518AC26F /* WatchWidgetSupport */,
+				5619E268CFFE28118C19FC6A /* Config */,
+				0E3ACC3CB33FF2C6EBD5FB72 /* ThirdPartyNotices */,
+				00C45FD35CB0F9C5F764F070 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		00C45FD35CB0F9C5F764F070 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				7B0BACC66B2DE6B03152A6D2 /* WeatherWear.app */,
+				B43E5FA229C76659971701A5 /* WeatherWearWatch.app */,
+				29C88050BC206EFB85AEF2C9 /* WeatherWearWidget.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		44C7E229889FE9D1BB841A79 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				DCD8B852D83DE741B4AF5AE7 /* OpenMeteoClient.swift */,
+				6A3B88508C9FC8D2982E767C /* OutfitRules.swift */,
+				0A54384EB482D4A04BAE5997 /* ReminderPlanner.swift */,
+				BEB8F34848670BE0197950EE /* WatchWidgetSnapshot.swift */,
+				1716387E7520E6BCAFA4BFA8 /* WeatherModels.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		0E3ACC3CB33FF2C6EBD5FB72 /* ThirdPartyNotices */ = {
+			isa = PBXGroup;
+			children = (
+				8980A1FC5A03F8182C421BB6 /* Cumulus-LICENSE.txt */,
+			);
+			path = ThirdPartyNotices;
+			sourceTree = "<group>";
+		};
+		092F785130F95D4567887437 /* Watch */ = {
+			isa = PBXGroup;
+			children = (
+				5E80386F797658BE0FC6BD68 /* WatchNotifications.swift */,
+				BBDE23BD091DAA6F2203BE5D /* WatchStore.swift */,
+				35E46B4B5EF906EA79CAF5BE /* WatchTodayView.swift */,
+				CCF8468E03345C345B6E67E9 /* WeatherWearWatchApp.swift */,
+				324FCE0AEE982E57C14057AF /* Assets.xcassets */,
+				8364F2C1314C8B21C9A9DC6A /* Info.plist */,
+				CB1D08B2A18DF4BDBBD191EA /* WeatherWearWatch.entitlements */,
+			);
+			path = Watch;
+			sourceTree = "<group>";
+		};
+		C832A0ACE90BC7754F0EFFBE /* WatchWidget */ = {
+			isa = PBXGroup;
+			children = (
+				F46B281E4C90152A250F579E /* WeatherWearWidget.swift */,
+				C68C987209FC5DD1202258F3 /* Info.plist */,
+				575E24AF9CD3F88C7F70150F /* WeatherWearWidget.entitlements */,
+			);
+			path = WatchWidget;
+			sourceTree = "<group>";
+		};
+		04B11DE0473D3D3B518AC26F /* WatchWidgetSupport */ = {
+			isa = PBXGroup;
+			children = (
+				758A0C7701C8E1256F8956A4 /* WatchWidgetCache.swift */,
+				322AD1FC02544253CBD852BD /* WatchWidgetCardView.swift */,
+			);
+			path = WatchWidgetSupport;
+			sourceTree = "<group>";
+		};
+		D5B7D81498055D622F619548 /* iPhone */ = {
+			isa = PBXGroup;
+			children = (
+				0D27634CAC3453242F6B0B9F /* CityPickerView.swift */,
+				DCEEC043E48BCDCF9987A60A /* PhoneConnection.swift */,
+				AEA26F3D6A776230D32002D0 /* PhoneStore.swift */,
+				6AC01E91C1D5EE66C15F6ED4 /* ReminderSettingsView.swift */,
+				59011756A92113C0BF21C455 /* TodayView.swift */,
+				CA0206C186A6C73A4DE1776D /* WeatherWearApp.swift */,
+				B2B68E549B1172AF29D39DF5 /* Assets.xcassets */,
+				6C190D6CD902025F39E4312B /* Info.plist */,
+			);
+			path = iPhone;
+			sourceTree = "<group>";
+		};
+		F6082C98AE2F9C91A3B0EEF7 /* WeatherWear */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9F8075B2412C3715A13F507C /* Build configuration list for WeatherWear */;
+			buildPhases = (
+				6BAC287347240D198D54524B /* Sources */,
+				B96EDCCB283C43BC895C872E /* Frameworks */,
+				3A107DE8F5CCE4D43301B136 /* Resources */,
+				61828E8A0D635134B1D733F0 /* Embed Watch Content */,
+			);
+			buildRules = ();
+			dependencies = (
+				C602357CC184AF8E34ABEEC9 /* PBXTargetDependency */,
+			);
+			name = WeatherWear;
+			productName = WeatherWear;
+			productReference = 7B0BACC66B2DE6B03152A6D2 /* WeatherWear.app */;
+			productType = "com.apple.product-type.application";
+		};
+		745398E830CA74AD4695E200 /* WeatherWearWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 286B5C151BEECA2B626B94C1 /* Build configuration list for WeatherWearWatch */;
+			buildPhases = (
+				0907A0220FDCB5475DB06201 /* Sources */,
+				E91F4AB9D010B114FC9331A5 /* Frameworks */,
+				0A3F2B7BA6B3EE278C0AAD06 /* Resources */,
+				30CBAE1CDB46885E47D4AA82 /* Embed Foundation Extensions */,
+			);
+			buildRules = ();
+			dependencies = (
+				21E4A1E7A1EFA23593A03867 /* PBXTargetDependency */,
+			);
+			name = WeatherWearWatch;
+			productName = WeatherWearWatch;
+			productReference = B43E5FA229C76659971701A5 /* WeatherWearWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
+		0BCCA62257811BBE29A25A00 /* WeatherWearWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F7E64CB50BC7AF998BA4A548 /* Build configuration list for WeatherWearWidget */;
+			buildPhases = (
+				60A2B974116BC7E259224CEE /* Sources */,
+				5EC601EB612F84105677DFFB /* Frameworks */,
+				7A679CBEB4B93E640FDFDAAC /* Resources */,
+			);
+			buildRules = ();
+			dependencies = ();
+			name = WeatherWearWidget;
+			productName = WeatherWearWidget;
+			productReference = 29C88050BC206EFB85AEF2C9 /* WeatherWearWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		98F54143AB4E86B28C3AFEE0 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1500;
+				TargetAttributes = {
+					F6082C98AE2F9C91A3B0EEF7 /* WeatherWear */ = {
+						CreatedOnToolsVersion = 15.0;
+						SystemCapabilities = {
+							com.apple.BackgroundModes = {
+								enabled = 1;
+							};
+						};
+					};
+					745398E830CA74AD4695E200 /* WeatherWearWatch */ = {
+						CreatedOnToolsVersion = 15.0;
+						SystemCapabilities = {
+							com.apple.ApplicationGroups.iOS = {
+								enabled = 1;
+							};
+						};
+					};
+					0BCCA62257811BBE29A25A00 /* WeatherWearWidget */ = {
+						CreatedOnToolsVersion = 15.0;
+						SystemCapabilities = {
+							com.apple.ApplicationGroups.iOS = {
+								enabled = 1;
+							};
+						};
+					};
+				};
+			};
+			buildConfigurationList = 247BF104A9AD002C539DA531 /* Build configuration list for project */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = "zh-Hans";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				"zh-Hans",
+				en,
+				Base,
+			);
+			mainGroup = ADCF10F76EBF2A74473E9DC4 /* PBXGroup */;
+			productRefGroup = 00C45FD35CB0F9C5F764F070 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				F6082C98AE2F9C91A3B0EEF7 /* WeatherWear */,
+				745398E830CA74AD4695E200 /* WeatherWearWatch */,
+				0BCCA62257811BBE29A25A00 /* WeatherWearWidget */,
+			);
+		};
+		3A107DE8F5CCE4D43301B136 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				28CFC6D738C1ECD810808D4D /* Assets.xcassets in Resources */,
+				7F7C3E73D51AA79AF73FD97F /* Cumulus-LICENSE.txt in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0A3F2B7BA6B3EE278C0AAD06 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A6242FB3531887D56DD007AC /* Assets.xcassets in Resources */,
+				BAB192A54E3E1D1FC4A64DFF /* Cumulus-LICENSE.txt in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7A679CBEB4B93E640FDFDAAC /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6BAC287347240D198D54524B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				44B7C264AFBADDFDC88049E5 /* CityPickerView.swift in Sources */,
+				8ADBE5F0B533CEC099D5D745 /* PhoneConnection.swift in Sources */,
+				F91256B1E9EB51EF278CEBA8 /* PhoneStore.swift in Sources */,
+				02471DBBD794A4684FA9C9D3 /* ReminderSettingsView.swift in Sources */,
+				CCF4D69A2489FFF7F1C4ADEF /* TodayView.swift in Sources */,
+				89B0988B01A2786FD49058CA /* WeatherWearApp.swift in Sources */,
+				A62A8131B3696D97476EFE8E /* OpenMeteoClient.swift in Sources */,
+				DCC431AB34E951598E574F3A /* OutfitRules.swift in Sources */,
+				FFC4B84981C76C8C1935C9FA /* ReminderPlanner.swift in Sources */,
+				D6B850B82DEA10BC7C300A2E /* WeatherModels.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0907A0220FDCB5475DB06201 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D2B75E1AE3131A334BD53E4F /* WatchNotifications.swift in Sources */,
+				AB01D843A6434CC63C83951E /* WatchStore.swift in Sources */,
+				F07936580267976D97190714 /* WatchTodayView.swift in Sources */,
+				6F133488F9FBC16CF1037EE9 /* WeatherWearWatchApp.swift in Sources */,
+				02BAEC1E7687921E04011822 /* WeatherModels.swift in Sources */,
+				A3C0CEFE98F6D7879B2FE068 /* WatchWidgetSnapshot.swift in Sources */,
+				49A75780BBC31D07B7DBE936 /* WatchWidgetCache.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		60A2B974116BC7E259224CEE /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9276F44835B1474E200215AC /* WeatherWearWidget.swift in Sources */,
+				AB9B1F34687F18281B305AC7 /* WeatherModels.swift in Sources */,
+				0DAC23C7DAEA36DF647EEE01 /* WatchWidgetSnapshot.swift in Sources */,
+				0436973EDAC69F64181325B6 /* WatchWidgetCache.swift in Sources */,
+				38AD02056AE4F36900CFBF60 /* WatchWidgetCardView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C602357CC184AF8E34ABEEC9 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 745398E830CA74AD4695E200 /* WeatherWearWatch */;
+			targetProxy = 83386302B92DDEF2297A0002 /* PBXContainerItemProxy */;
+		};
+		21E4A1E7A1EFA23593A03867 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0BCCA62257811BBE29A25A00 /* WeatherWearWidget */;
+			targetProxy = E57724F2000804436342CA1C /* PBXContainerItemProxy */;
+		};
+		20C4928CE33BF127DCC85140 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				INFOPLIST_FILE = iPhone/Info.plist;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WEATHER_WEAR_APP_ID)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+			baseConfigurationReference = 271024C696BB62B4B7496EA6 /* Identity.xcconfig */;
+		};
+		0F5010EDB39A8A9C45F9A580 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				INFOPLIST_FILE = Watch/Info.plist;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Watch/WeatherWearWatch.entitlements;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WEATHER_WEAR_APP_ID).watchkitapp";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Debug;
+			baseConfigurationReference = 271024C696BB62B4B7496EA6 /* Identity.xcconfig */;
+		};
+		38FDC627265167C8B5265CC1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				INFOPLIST_FILE = WatchWidget/Info.plist;
+				CODE_SIGN_ENTITLEMENTS = WatchWidget/WeatherWearWidget.entitlements;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WEATHER_WEAR_APP_ID).watchkitapp.widget";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				TARGETED_DEVICE_FAMILY = 4;
+				APPLICATION_EXTENSION_API_ONLY = YES;
+			};
+			name = Debug;
+			baseConfigurationReference = 271024C696BB62B4B7496EA6 /* Identity.xcconfig */;
+		};
+		877A6BA951A2EA0025A2ABE8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+			};
+			name = Debug;
+		};
+		EA70101CDC04FA938E648C33 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				INFOPLIST_FILE = iPhone/Info.plist;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WEATHER_WEAR_APP_ID)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+			baseConfigurationReference = 271024C696BB62B4B7496EA6 /* Identity.xcconfig */;
+		};
+		FBBD906FD151D5E4E8C48C82 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				INFOPLIST_FILE = Watch/Info.plist;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Watch/WeatherWearWatch.entitlements;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WEATHER_WEAR_APP_ID).watchkitapp";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Release;
+			baseConfigurationReference = 271024C696BB62B4B7496EA6 /* Identity.xcconfig */;
+		};
+		96AEBDE42D11E7A15FC6DA69 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				INFOPLIST_FILE = WatchWidget/Info.plist;
+				CODE_SIGN_ENTITLEMENTS = WatchWidget/WeatherWearWidget.entitlements;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WEATHER_WEAR_APP_ID).watchkitapp.widget";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				TARGETED_DEVICE_FAMILY = 4;
+				APPLICATION_EXTENSION_API_ONLY = YES;
+			};
+			name = Release;
+			baseConfigurationReference = 271024C696BB62B4B7496EA6 /* Identity.xcconfig */;
+		};
+		959134B361DD7E21ADEA3164 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_TESTABILITY = NO;
+			};
+			name = Release;
+		};
+		9F8075B2412C3715A13F507C /* Build configuration list for WeatherWear */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				20C4928CE33BF127DCC85140 /* Debug */,
+				EA70101CDC04FA938E648C33 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		286B5C151BEECA2B626B94C1 /* Build configuration list for WeatherWearWatch */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0F5010EDB39A8A9C45F9A580 /* Debug */,
+				FBBD906FD151D5E4E8C48C82 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F7E64CB50BC7AF998BA4A548 /* Build configuration list for WeatherWearWidget */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				38FDC627265167C8B5265CC1 /* Debug */,
+				96AEBDE42D11E7A15FC6DA69 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		247BF104A9AD002C539DA531 /* Build configuration list for project */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				877A6BA951A2EA0025A2ABE8 /* Debug */,
+				959134B361DD7E21ADEA3164 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+	};
+	rootObject = 98F54143AB4E86B28C3AFEE0 /* Project object */;
+}

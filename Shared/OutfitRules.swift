@@ -1,0 +1,40 @@
+import Foundation
+
+// Temperature bands adapted from Cumulus's OutfitClassifier (MIT).
+// See ThirdPartyNotices/Cumulus-LICENSE.txt.
+enum OutfitRules {
+    static func advice(for hour: WeatherHour, warmth: WarmthPreference) -> OutfitAdvice {
+        let adjustedTemperature = 0.8 * hour.apparentTemperature + 0.2 * hour.temperature + warmth.adjustment
+        let feelsWindy = hour.windSpeed >= 28 || hour.windGust >= 40
+        let windproof = feelsWindy && adjustedTemperature <= 25
+        let baseLayer = layer(for: adjustedTemperature)
+        let layer = windproof ? max(baseLayer, .lightJacket) : baseLayer
+
+        return OutfitAdvice(
+            layer: layer,
+            windproof: windproof,
+            precipitation: precipitation(for: hour),
+            sunProtection: (hour.uvIndex ?? 0) >= 6
+        )
+    }
+
+    private static func layer(for temperature: Double) -> ClothingLayer {
+        switch temperature {
+        case ..<(-5): .downJacket
+        case -5..<5: .warmCoat
+        case 5..<12: .lightJacket
+        case 12..<17: .sweater
+        case 17..<22: .longSleeves
+        default: .shortSleeves
+        }
+    }
+
+    private static func precipitation(for hour: WeatherHour) -> PrecipitationAdvice {
+        if hour.condition == .snow { return .snow }
+        if hour.condition == .rain || hour.condition == .storm
+            || (hour.rainChance ?? 0) >= 55 || (hour.rainAmount ?? 0) >= 0.1 {
+            return .rain
+        }
+        return .none
+    }
+}

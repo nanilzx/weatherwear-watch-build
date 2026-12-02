@@ -1,0 +1,66 @@
+import SwiftUI
+import WidgetKit
+
+private struct WristOutfitEntry: TimelineEntry {
+    let date: Date
+    let card: WatchWidgetCard
+
+    static func preview(at date: Date) -> Self {
+        Self(
+            date: date,
+            card: WatchWidgetCard(symbol: "tshirt", title: "短袖", time: "13:30", detail: "加防风外套")
+        )
+    }
+}
+
+private struct WristOutfitProvider: TimelineProvider {
+    func placeholder(in context: Context) -> WristOutfitEntry { .preview(at: .now) }
+
+    func getSnapshot(in context: Context, completion: @escaping (WristOutfitEntry) -> Void) {
+        let now = Date.now
+        if context.isPreview {
+            completion(.preview(at: now))
+        } else {
+            completion(WristOutfitEntry(date: now, card: snapshot().card(at: now)))
+        }
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<WristOutfitEntry>) -> Void) {
+        let now = Date.now
+        let snapshot = snapshot()
+        let entries = snapshot.timelineDates(startingAt: now).map { date in
+            WristOutfitEntry(date: date, card: snapshot.card(at: date))
+        }
+        let policy: TimelineReloadPolicy = entries.count > 1 ? .atEnd : .after(now.addingTimeInterval(30 * 60))
+        completion(Timeline(entries: entries, policy: policy))
+    }
+
+    private func snapshot() -> WatchWidgetSnapshot { WatchWidgetCache.read() ?? .unsynced }
+}
+
+private struct WristOutfitWidgetView: View {
+    @Environment(\.widgetRenderingMode) private var renderingMode
+    let card: WatchWidgetCard
+
+    var body: some View {
+        WatchWidgetCardView(card: card, usesAppPalette: renderingMode == .fullColor)
+            .containerBackground(for: .widget) {
+                LinearGradient(
+                    colors: [WatchWidgetCardView.pine, WatchWidgetCardView.spruce],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                )
+            }
+    }
+}
+
+@main
+struct WeatherWearWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: WatchWidgetSnapshot.kind, provider: WristOutfitProvider()) { entry in
+            WristOutfitWidgetView(card: entry.card)
+        }
+        .configurationDisplayName("添衣")
+        .description("查看当前怎么穿和下一条天气提醒。")
+        .supportedFamilies([.accessoryRectangular])
+    }
+}

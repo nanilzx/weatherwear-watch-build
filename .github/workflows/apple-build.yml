@@ -1,0 +1,55 @@
+name: Apple builds and widget preview
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  apple:
+    runs-on: macos-15
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test weather and widget timeline logic
+        run: |
+          xcodebuild -version
+          swift test
+
+      - name: Render the actual widget SwiftUI view
+        run: |
+          $artifact = Join-Path $env:RUNNER_TEMP 'weatherwear-preview'
+          New-Item -Path $artifact -ItemType Directory -Force | Out-Null
+          $render = Join-Path $env:RUNNER_TEMP 'render-weatherwear'
+          xcrun swiftc -O -o $render Shared/WeatherModels.swift Shared/WatchWidgetSnapshot.swift WatchWidgetSupport/WatchWidgetCardView.swift Tools/RenderWatchWidget.swift
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $render (Join-Path $artifact 'WeatherWear-Watch-Widget-Preview.png')
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weatherwear-widget-preview
+          path: ${{ runner.temp }}/weatherwear-preview/WeatherWear-Watch-Widget-Preview.png
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Build the iPhone app, Apple Watch app, and widget
+        run: |
+          $derived = Join-Path $env:RUNNER_TEMP 'weatherwear-ios'
+          xcodebuild -project WeatherWear.xcodeproj -scheme WeatherWear -destination 'generic/platform=iOS Simulator' -derivedDataPath $derived CODE_SIGNING_ALLOWED=NO -quiet build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $embedded = Join-Path $derived 'Build/Products/Debug-iphonesimulator/WeatherWear.app/Watch/WeatherWearWatch.app/PlugIns/WeatherWearWidget.appex'
+          if (-not (Test-Path -LiteralPath $embedded -PathType Container)) { throw "Embedded widget missing: $embedded" }
+
+      - name: Build the watchOS scheme directly
+        run: |
+          $derived = Join-Path $env:RUNNER_TEMP 'weatherwear-watch'
+          xcodebuild -project WeatherWear.xcodeproj -scheme WeatherWearWatch -destination 'generic/platform=watchOS Simulator' -derivedDataPath $derived CODE_SIGNING_ALLOWED=NO -quiet build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $embedded = Join-Path $derived 'Build/Products/Debug-watchsimulator/WeatherWearWatch.app/PlugIns/WeatherWearWidget.appex'
+          if (-not (Test-Path -LiteralPath $embedded -PathType Container)) { throw "Embedded widget missing: $embedded" }

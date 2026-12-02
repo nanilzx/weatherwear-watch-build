@@ -1,0 +1,3 @@
+// Use a unique reverse-DNS identifier if this identifier is taken.
+WEATHER_WEAR_APP_ID = org.example.weatherwear
+WEATHER_WEAR_GROUP_ID = group.$(WEATHER_WEAR_APP_ID)

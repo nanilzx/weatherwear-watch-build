@@ -1,0 +1,128 @@
+import AppKit
+import Foundation
+import SwiftUI
+
+@main
+struct RenderWatchWidget {
+    @MainActor
+    static func main() throws {
+        guard CommandLine.arguments.count == 2 else { throw RenderError.missingOutput }
+        _ = NSApplication.shared
+        let renderer = ImageRenderer(content: PreviewBoard().environment(\.colorScheme, .light))
+        renderer.scale = 2
+        renderer.isOpaque = true
+        guard let image = renderer.cgImage,
+              let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
+            throw RenderError.failed
+        }
+        try data.write(to: URL(fileURLWithPath: CommandLine.arguments[1]), options: .atomic)
+    }
+}
+
+private enum RenderError: Error {
+    case missingOutput
+    case failed
+}
+
+private struct PreviewBoard: View {
+    private let ink = Color(red: 0.10, green: 0.19, blue: 0.15)
+    private let muted = Color(red: 0.32, green: 0.40, blue: 0.34)
+    private let paper = Color(red: 0.96, green: 0.955, blue: 0.92)
+    private let examples = PreviewExamples()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("Apple Watch · 矩形小组件")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(muted)
+                Text("添衣")
+                    .font(.system(size: 52, weight: .black))
+                    .foregroundStyle(ink)
+            }
+            HStack(alignment: .top, spacing: 16) {
+                placement("智能叠放", tinted: false)
+                placement("矩形表盘", tinted: true)
+            }
+            VStack(alignment: .leading, spacing: 12) {
+                Text("预报与提醒状态")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(ink)
+                HStack(spacing: 14) {
+                    sample(examples.unsynced, tinted: false, scale: 1)
+                    sample(examples.noReminders, tinted: false, scale: 1)
+                    sample(examples.expired, tinted: false, scale: 1)
+                }
+            }
+            Text("SwiftUI 渲染 · macOS · 示例数据")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(muted)
+        }
+        .padding(30)
+        .frame(width: 720, alignment: .leading)
+        .background(paper)
+    }
+
+    private func placement(_ title: String, tinted: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(ink)
+            sample(examples.main, tinted: tinted, scale: 1.5)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 18)
+                .background(.white.opacity(0.65), in: RoundedRectangle(cornerRadius: 20))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func sample(_ card: WatchWidgetCard, tinted: Bool, scale: CGFloat) -> some View {
+        WatchWidgetCardView(card: card, usesAppPalette: !tinted)
+            .environment(\.colorScheme, .dark)
+            .padding(.horizontal, 10)
+            .frame(width: 190, height: 61)
+            .background {
+                if tinted {
+                    Color(red: 0.075, green: 0.085, blue: 0.084)
+                } else {
+                    LinearGradient(
+                        colors: [WatchWidgetCardView.pine, WatchWidgetCardView.spruce],
+                        startPoint: .topLeading, endPoint: .bottomTrailing
+                    )
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+            .scaleEffect(scale)
+            .frame(width: 190 * scale, height: 61 * scale)
+    }
+}
+
+private struct PreviewExamples {
+    let main: WatchWidgetCard
+    let unsynced: WatchWidgetCard
+    let noReminders: WatchWidgetCard
+    let expired: WatchWidgetCard
+
+    init() {
+        let now = ISO8601DateFormatter().date(from: "2026-06-02T04:00:00Z")!
+        let alert = WeatherReminder(
+            id: "preview-layer", kind: .layer, actionIDs: ["preview-layer"], triggerAt: now.addingTimeInterval(90 * 60),
+            title: "出门前加件外套", body: "预计 14:00 起风会变大。", compactAction: "加防风外套"
+        )
+        let hour = WeatherHour(
+            date: now, temperature: 23, apparentTemperature: 23, windSpeed: 8, windGust: 14,
+            rainChance: 5, rainAmount: 0, uvIndex: 4, conditionCode: 2
+        )
+        let outfit = OutfitAdvice(layer: .shortSleeves, windproof: false, precipitation: .none, sunProtection: false)
+        let expiry = now.addingTimeInterval(4 * 3600)
+        let plan = ReminderPlan(
+            cityName: "上海", timeZoneIdentifier: "Asia/Shanghai", generatedAt: now, fetchedAt: now,
+            validUntil: expiry, todaySummary: nil, outlook: [OutfitSnapshot(hour: hour, outfit: outfit)], reminders: [alert]
+        )
+        let current = WatchWidgetSnapshot(plan: plan, scheduled: [alert])
+        main = current.card(at: now)
+        unsynced = WatchWidgetSnapshot.unsynced.card(at: now)
+        noReminders = WatchWidgetSnapshot(plan: plan, scheduled: []).card(at: now)
+        expired = current.card(at: expiry)
+    }
+}
