@@ -163,6 +163,11 @@ struct OutfitAdvice: Codable, Equatable, Sendable {
         return layer.title
     }
 
+    var compactClothing: String {
+        if windproof && layer > .lightJacket { return "防风\(layer.title)" }
+        return clothing
+    }
+
     var accessories: [String] {
         [precipitation.item, sunProtection ? "注意防晒" : nil].compactMap { $0 }
     }
@@ -196,6 +201,7 @@ struct WeatherReminder: Codable, Equatable, Identifiable, Sendable {
     let title: String
     let body: String
     var compactAction: String? = nil
+    var watchCard: WatchNotificationCard? = nil
 }
 
 struct ReminderPlan: Codable, Equatable, Sendable {

@@ -60,8 +60,9 @@ final class WatchStore: ObservableObject {
     }
 
     func testNotification() async {
+        let next = notificationStatus.scheduled.first { $0.triggerAt > .now && $0.watchCard != nil }
         do {
-            try await notifications.sendTest()
+            try await notifications.sendTest(using: next)
             testMessage = "测试提醒已安排，约 5 秒后触发。"
         } catch {
             testMessage = "测试提醒未能安排，请确认手表通知权限。"

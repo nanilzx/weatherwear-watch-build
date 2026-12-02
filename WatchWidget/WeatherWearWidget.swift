@@ -8,7 +8,10 @@ private struct WristOutfitEntry: TimelineEntry {
     static func preview(at date: Date) -> Self {
         Self(
             date: date,
-            card: WatchWidgetCard(symbol: "tshirt", title: "短袖", time: "13:30", detail: "加防风外套")
+            card: WatchWidgetCard(
+                symbol: "tshirt", title: "短袖", time: "13:30", detail: "加防风外套",
+                weather: .init(temperature: 23, condition: .partlyCloudy)
+            )
         )
     }
 }
@@ -40,15 +43,13 @@ private struct WristOutfitProvider: TimelineProvider {
 
 private struct WristOutfitWidgetView: View {
     @Environment(\.widgetRenderingMode) private var renderingMode
+    @Environment(\.showsWidgetContainerBackground) private var showsBackground
     let card: WatchWidgetCard
 
     var body: some View {
-        WatchWidgetCardView(card: card, usesAppPalette: renderingMode == .fullColor)
+        WatchWidgetCardView(card: card, usesAppPalette: showsBackground && renderingMode == .fullColor)
             .containerBackground(for: .widget) {
-                LinearGradient(
-                    colors: [WatchWidgetCardView.pine, WatchWidgetCardView.spruce],
-                    startPoint: .topLeading, endPoint: .bottomTrailing
-                )
+                WatchWidgetCardView.stackBackground
             }
     }
 }

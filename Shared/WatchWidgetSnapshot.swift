@@ -1,14 +1,28 @@
 import Foundation
 
 struct WatchWidgetCard: Equatable, Sendable {
+    struct Weather: Equatable, Sendable {
+        let temperature: Double
+        let condition: WeatherCondition
+    }
+
     let symbol: String
     let title: String
     let time: String?
     let detail: String
+    let weather: Weather?
+
+    var narrowDetail: String {
+        guard let separator = detail.firstIndex(of: "、") else { return detail }
+        return "\(detail[..<separator])等"
+    }
 
     var accessibilityText: String {
-        if let time { return "\(title)。下一条提醒，\(time)，\(detail)。" }
-        return "\(title)。\(detail)。"
+        let current = weather.map {
+            "现在穿\(title)，\($0.condition.name)，\(WeatherDisplay.degrees($0.temperature))。"
+        } ?? "\(title)。"
+        if let time { return "\(current)下一条提醒，\(time)，\(detail)。" }
+        return "\(current)\(detail)。"
     }
 }
 
@@ -34,11 +48,13 @@ struct WatchWidgetSnapshot: Codable, Equatable, Sendable {
         guard let expiresAt else {
             return WatchWidgetCard(
                 symbol: "arrow.triangle.2.circlepath", title: "等待同步", time: nil,
-                detail: cityName == nil ? "在 iPhone 选择城市" : "在 iPhone 更新天气"
+                detail: cityName == nil ? "在 iPhone 选择城市" : "在 iPhone 更新天气", weather: nil
             )
         }
         guard date < expiresAt else {
-            return WatchWidgetCard(symbol: "clock", title: "预报已过期", time: nil, detail: "在 iPhone 刷新天气")
+            return WatchWidgetCard(
+                symbol: "clock", title: "预报已过期", time: nil, detail: "在 iPhone 刷新天气", weather: nil
+            )
         }
 
         let outfit = outfits.last { $0.hour.date <= date && date.timeIntervalSince($0.hour.date) < 3600 }
@@ -47,16 +63,20 @@ struct WatchWidgetSnapshot: Codable, Equatable, Sendable {
             .min { $0.triggerAt < $1.triggerAt }
         let zone = timeZoneIdentifier.flatMap { TimeZone(identifier: $0) } ?? .current
         return WatchWidgetCard(
-            symbol: "tshirt", title: outfit?.outfit.clothing ?? "暂无小时建议",
+            symbol: outfit == nil ? "clock" : "tshirt", title: outfit?.outfit.compactClothing ?? "暂无小时建议",
             time: next.map { WeatherDisplay.upcoming($0.triggerAt, in: zone, now: date) },
-            detail: next.map { $0.compactAction ?? $0.title } ?? "暂无待发提醒"
+            detail: next.map { $0.compactAction ?? $0.title } ?? "暂无待发提醒",
+            weather: outfit.map { .init(temperature: $0.hour.temperature, condition: $0.hour.condition) }
         )
     }
 
     func timelineDates(startingAt start: Date) -> [Date] {
         guard let expiresAt, start < expiresAt else { return [start] }
         let forecastDates = outfits.flatMap { [$0.hour.date, $0.hour.date.addingTimeInterval(3600)] }
-        let relevant = (forecastDates + scheduled.map(\.triggerAt))
+        let zone = timeZoneIdentifier.flatMap { TimeZone(identifier: $0) } ?? .current
+        let calendar = WeatherDisplay.calendar(in: zone)
+        let reminderDates = scheduled.flatMap { [$0.triggerAt, calendar.startOfDay(for: $0.triggerAt)] }
+        let relevant = (forecastDates + reminderDates)
             .filter { start < $0 && $0 < expiresAt }
         var changes = Set(relevant)
         changes.insert(start)

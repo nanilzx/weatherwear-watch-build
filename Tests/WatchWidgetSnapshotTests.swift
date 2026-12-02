@@ -11,6 +11,7 @@ final class WatchWidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(card.title, "短袖")
         XCTAssertEqual(card.time, "13:30")
         XCTAssertEqual(card.detail, "加防风外套")
+        XCTAssertEqual(card.weather, .init(temperature: 23, condition: .partlyCloudy))
     }
 
     func testAnAlreadyTriggeredReminderIsReplacedByTheNextOne() {
@@ -31,6 +32,26 @@ final class WatchWidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(card.title, "短袖")
         XCTAssertNil(card.time)
         XCTAssertEqual(card.detail, "暂无待发提醒")
+    }
+
+    func testWidgetUsesTheRevisedScheduleAndLocalDayBoundary() {
+        let beforeMidnight = local(23, 50)
+        let old = reminder(at: local(24, 25), action: "加防风外套")
+        let revised = reminder(at: local(24, 45), action: "加防风外套、带雨具")
+        let plan = ReminderPlan(
+            cityName: "上海", timeZoneIdentifier: "Asia/Shanghai", generatedAt: beforeMidnight, fetchedAt: local(23),
+            validUntil: local(26), todaySummary: nil, outlook: [], reminders: [old, revised]
+        )
+        let first = WatchWidgetSnapshot(plan: plan, scheduled: [old])
+        let updated = WatchWidgetSnapshot(plan: plan, scheduled: [revised])
+
+        XCTAssertEqual(first.card(at: beforeMidnight).time, "明天 00:25")
+        XCTAssertEqual(updated.card(at: beforeMidnight).time, "明天 00:45")
+        XCTAssertEqual(updated.card(at: beforeMidnight).narrowDetail, "加防风外套等")
+        XCTAssertEqual(updated.card(at: local(24)).time, "00:45")
+        XCTAssertEqual(updated.timelineDates(startingAt: beforeMidnight), [
+            beforeMidnight, local(24), local(24, 45), local(26)
+        ])
     }
 
     func testUnsyncedWidgetGuidesTheUserToSelectACity() {
@@ -84,6 +105,7 @@ final class WatchWidgetSnapshotTests: XCTestCase {
         let widget = WatchWidgetSnapshot(plan: plan(reminders: [legacy]), scheduled: [legacy])
 
         XCTAssertNil(legacy.compactAction)
+        XCTAssertNil(legacy.watchCard)
         XCTAssertEqual(widget.card(at: local(12, 20)).detail, "出门前加件外套")
     }
 
