@@ -4,7 +4,10 @@ import Foundation
 
 @MainActor
 final class PhoneStore: ObservableObject {
-    static let refreshIdentifier = (Bundle.main.bundleIdentifier ?? "org.example.weatherwear") + ".forecast-refresh"
+    static let refreshIdentifier =
+        (Bundle.main.object(forInfoDictionaryKey: "BGTaskSchedulerPermittedIdentifiers") as? [String])?
+            .first { $0.hasSuffix(".forecast-refresh") }
+        ?? (Bundle.main.bundleIdentifier ?? "org.example.weatherwear") + ".forecast-refresh"
 
     @Published private(set) var city: WeatherCity?
     @Published private(set) var plan: ReminderPlan

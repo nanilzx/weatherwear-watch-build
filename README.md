@@ -16,6 +16,12 @@
 4. 在 iPhone 选择城市。打开手表上的「添衣」，点击「开启手表通知」并允许。在手表上点「发送测试提醒」，约 5 秒后检查通知。下一条已排提醒带有卡片时，测试通知会使用该卡片。通知的显示方式受手表通知设置和专注模式影响。
 5. 将晨报改为预报城市当地时间的 2 到 3 分钟后。在手表上确认提示「已排」及下一条提醒的时间。收到通知后，可将晨报改回日常时间。
 
+## 用 WatchBridge 签名安装
+
+在 WatchBridge 0.1.8 的伴侣应用安装流程中选取 `WeatherWear-WatchBridge.ipa`，使用自己的 Apple 账户签名并安装。IPA 包含 iPhone 宿主、手表 App 和矩形小组件。要让小组件读取手表的提醒数据，手表 App 和小组件的描述文件都须包含同一个 App Group。 [WatchBridge 安装流程](https://github.com/AdminZachary/WatchBridge/blob/v0.1.8/README.zh-CN.md#使用流程)
+
+GitHub Actions 的 `weatherwear-watchbridge-ipa` 产物提供该 IPA。在 Mac 上也可从工程目录用 PowerShell 7 执行 `./Tools/BuildWatchBridgeIPA.ps1 -OutputDirectory ./build`。
+
 ## 添加 Apple Watch 小组件
 
 在 `WeatherWearWatch` 和 `WeatherWearWidget` 的 `Signing & Capabilities` 中启用同一 App Group。组标识为 `group.` 加上 `WEATHER_WEAR_APP_ID`。如果 Xcode 提示组未注册，在所选团队下注册该组，然后在两个目标中都勾选。组件与手表 App 通过这组权限共享数据。 [Apple App Groups](https://developer.apple.com/documentation/xcode/configuring-app-groups)

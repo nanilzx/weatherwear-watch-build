@@ -22,6 +22,17 @@ jobs:
           xcodebuild -version
           swift test
 
+      - name: Package the iPhone and Watch release for WatchBridge
+        run: |
+          ./Tools/BuildWatchBridgeIPA.ps1 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'weatherwear-device')
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weatherwear-watchbridge-ipa
+          path: ${{ runner.temp }}/weatherwear-device/WeatherWear-WatchBridge.ipa
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Render the production SwiftUI widget and notification views
         run: |
           $artifact = Join-Path $env:RUNNER_TEMP 'weatherwear-preview'

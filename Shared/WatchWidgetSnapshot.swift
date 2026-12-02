@@ -30,6 +30,16 @@ struct WatchWidgetSnapshot: Codable, Equatable, Sendable {
     static let kind = "org.weatherwear.wrist-outfit"
     static let unsynced = Self(plan: .empty(cityName: nil, at: .distantPast), scheduled: [])
 
+    static func sharedGroupIdentifiers(configured: String, bundleIdentifier: String?) -> [String] {
+        // WatchBridge adds the team ID to the host ID before registering its app group.
+        let watchSuffixes = [".watchkitapp.widget", ".watchkitapp"]
+        guard let bundleIdentifier, let suffix = watchSuffixes.first(where: bundleIdentifier.hasSuffix) else {
+            return [configured]
+        }
+        let group = "group.\(bundleIdentifier.dropLast(suffix.count))"
+        return group.hasPrefix(configured + ".") ? [group, configured] : [configured]
+    }
+
     let cityName: String?
     let timeZoneIdentifier: String?
     let expiresAt: Date?

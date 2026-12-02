@@ -3,6 +3,24 @@ import XCTest
 @testable import WeatherWearCore
 
 final class WatchWidgetSnapshotTests: XCTestCase {
+    func testWatchAndWidgetResolveTheSameGroupAfterWatchBridgeSigning() {
+        let host = "org.example.weatherwear"
+        let configured = "group.\(host)"
+        let signedHost = "\(host).ABCDE12345"
+        let signed = "group.\(signedHost)"
+
+        for suffix in [".watchkitapp", ".watchkitapp.widget"] {
+            XCTAssertEqual(
+                WatchWidgetSnapshot.sharedGroupIdentifiers(configured: configured, bundleIdentifier: host + suffix),
+                [configured]
+            )
+            XCTAssertEqual(
+                WatchWidgetSnapshot.sharedGroupIdentifiers(configured: configured, bundleIdentifier: signedHost + suffix),
+                [signed, configured]
+            )
+        }
+    }
+
     func testShowsTheNextScheduledActionInTheForecastCityTimeZone() {
         let next = reminder(at: local(13, 30), action: "加防风外套")
         let widget = WatchWidgetSnapshot(plan: plan(reminders: [next]), scheduled: [next])
