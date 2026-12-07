@@ -1,4 +1,4 @@
-name: Apple builds and widget preview
+name: Apple builds and Watch previews
 
 on:
   workflow_dispatch:
@@ -17,24 +17,55 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Test weather and widget timeline logic
+      - name: Test forecasting, notification content, and widget timeline
         run: |
           xcodebuild -version
           swift test
 
-      - name: Render the actual widget SwiftUI view
+      - name: Package the iPhone and Watch release for WatchBridge
         run: |
-          $artifact = Join-Path $env:RUNNER_TEMP 'weatherwear-preview'
-          New-Item -Path $artifact -ItemType Directory -Force | Out-Null
-          $render = Join-Path $env:RUNNER_TEMP 'render-weatherwear'
-          xcrun swiftc -O -o $render Shared/WeatherModels.swift Shared/WatchWidgetSnapshot.swift WatchWidgetSupport/WatchWidgetCardView.swift Tools/RenderWatchWidget.swift
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $render (Join-Path $artifact 'WeatherWear-Watch-Widget-Preview.png')
+          ./Tools/BuildWatchBridgeIPA.ps1 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'weatherwear-device')
 
       - uses: actions/upload-artifact@v4
         with:
-          name: weatherwear-widget-preview
-          path: ${{ runner.temp }}/weatherwear-preview/WeatherWear-Watch-Widget-Preview.png
+          name: weatherwear-watchbridge-ipa
+          path: ${{ runner.temp }}/weatherwear-device/WeatherWear-WatchBridge.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Render the production SwiftUI widget and notification views
+        run: |
+          $artifact = Join-Path $env:RUNNER_TEMP 'weatherwear-preview'
+          $bundle = Join-Path $env:RUNNER_TEMP 'WeatherWearPreviews.app/Contents'
+          $macOS = Join-Path $bundle 'MacOS'
+          $resources = Join-Path $bundle 'Resources'
+          New-Item -Path $artifact,$macOS,$resources -ItemType Directory -Force | Out-Null
+          @'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+              <key>CFBundleIdentifier</key><string>org.weatherwear.previews</string>
+              <key>CFBundleExecutable</key><string>render-weatherwear</string>
+              <key>CFBundlePackageType</key><string>APPL</string>
+          </dict></plist>
+          '@ | Set-Content -LiteralPath (Join-Path $bundle 'Info.plist') -Encoding utf8NoBOM
+          Copy-Item -LiteralPath 'WatchArtwork' -Destination $resources -Recurse
+          $render = Join-Path $macOS 'render-weatherwear'
+          $sources = @(
+            'Shared/WeatherModels.swift', 'Shared/OutfitRules.swift', 'Shared/ReminderPlanner.swift',
+            'Shared/WatchNotificationCard.swift', 'Shared/WatchWidgetSnapshot.swift',
+            'WatchWidgetSupport/WatchArtwork.swift', 'WatchWidgetSupport/WatchWidgetCardView.swift',
+            'Watch/WatchNotificationCardView.swift', 'Tools/RenderWatchPreviews.swift'
+          )
+          xcrun swiftc -O -o $render @sources
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $render $artifact
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weatherwear-watch-previews
+          path: ${{ runner.temp }}/weatherwear-preview/*.png
           if-no-files-found: error
           retention-days: 14
 
@@ -51,5 +82,11 @@ jobs:
           $derived = Join-Path $env:RUNNER_TEMP 'weatherwear-watch'
           xcodebuild -project WeatherWear.xcodeproj -scheme WeatherWearWatch -destination 'generic/platform=watchOS Simulator' -derivedDataPath $derived CODE_SIGNING_ALLOWED=NO -quiet build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $embedded = Join-Path $derived 'Build/Products/Debug-watchsimulator/WeatherWearWatch.app/PlugIns/WeatherWearWidget.appex'
-          if (-not (Test-Path -LiteralPath $embedded -PathType Container)) { throw "Embedded widget missing: $embedded" }
+          $watch = Join-Path $derived 'Build/Products/Debug-watchsimulator/WeatherWearWatch.app'
+          $widget = Join-Path $watch 'PlugIns/WeatherWearWidget.appex'
+          foreach ($product in $watch,$widget) {
+            foreach ($file in 'partly-cloudy-day.png','sunrise.png','wind.png','shirt.png','Meteocons-LICENSE.txt','Tabler-Icons-LICENSE.txt') {
+              $resource = Join-Path $product "WatchArtwork/$file"
+              if (-not (Test-Path -LiteralPath $resource -PathType Leaf)) { throw "Watch artwork missing: $resource" }
+            }
+          }

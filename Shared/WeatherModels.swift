@@ -7,15 +7,39 @@ struct WeatherCity: Codable, Equatable, Identifiable, Sendable {
     let country: String?
     let latitude: Double
     let longitude: Double
+    var parentCity: String? = nil
+    var countryCode: String? = nil
+    var timeZoneIdentifier: String? = nil
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, country, latitude, longitude
+        case id, name, country, latitude, longitude, parentCity, countryCode, timeZoneIdentifier
         case region = "admin1"
+    }
+
+    var displayName: String {
+        guard let parentCity, parentCity != name else { return name }
+        return "\(parentCity) · \(name)"
     }
 
     var subtitle: String {
         [region, country].compactMap { $0 }.filter { $0 != name }.joined(separator: " · ")
     }
+
+    var isInMainlandChina: Bool {
+        if let countryCode { return countryCode == "CN" }
+        return country == "中国" || country == "China"
+    }
+
+    static func coordinateID(latitude: Double, longitude: Double, isCurrent: Bool) -> Int {
+        // Reserve negative IDs for the 0.01° cells used by the app's coordinate-based locations.
+        let row = Int((latitude * 100).rounded()) + 9_000
+        let column = Int((longitude * 100).rounded()) + 18_000
+        return -(1 + row * 36_001 + column + (isCurrent ? 0 : 700_000_000))
+    }
+}
+
+enum WeatherSource: String, Codable, Equatable, Sendable {
+    case openMeteo, qWeather
 }
 
 enum WeatherCondition: Equatable, Sendable {
@@ -70,7 +94,7 @@ struct WeatherHour: Codable, Equatable, Sendable {
     let windGust: Double
     /// Percent from 0 to 100, when available.
     let rainChance: Int?
-    /// Millimeters of rain, when available.
+    /// Millimeters of precipitation, when available.
     let rainAmount: Double?
     let uvIndex: Double?
     let conditionCode: Int?
@@ -85,7 +109,10 @@ struct WeatherForecast: Codable, Equatable, Sendable {
     let timeZoneIdentifier: String
     let fetchedAt: Date
     let hours: [WeatherHour]
+    var source: WeatherSource? = nil
+    var attributions: [String]? = nil
 
+    var provider: WeatherSource { source ?? .openMeteo }
     var freshUntil: Date { fetchedAt.addingTimeInterval(Self.maximumAge) }
 }
 
@@ -163,6 +190,11 @@ struct OutfitAdvice: Codable, Equatable, Sendable {
         return layer.title
     }
 
+    var compactClothing: String {
+        if windproof && layer > .lightJacket { return "防风\(layer.title)" }
+        return clothing
+    }
+
     var accessories: [String] {
         [precipitation.item, sunProtection ? "注意防晒" : nil].compactMap { $0 }
     }
@@ -196,6 +228,7 @@ struct WeatherReminder: Codable, Equatable, Identifiable, Sendable {
     let title: String
     let body: String
     var compactAction: String? = nil
+    var watchCard: WatchNotificationCard? = nil
 }
 
 struct ReminderPlan: Codable, Equatable, Sendable {
@@ -210,6 +243,8 @@ struct ReminderPlan: Codable, Equatable, Sendable {
     let todaySummary: String?
     let outlook: [OutfitSnapshot]
     let reminders: [WeatherReminder]
+    var source: WeatherSource? = nil
+    var attributions: [String]? = nil
 
     static func empty(cityName: String?, at date: Date) -> Self {
         Self(
@@ -231,6 +266,10 @@ struct ReminderPlan: Codable, Equatable, Sendable {
             reminder.triggerAt > now && reminder.triggerAt < validUntil
                 && !reminder.actionIDs.allSatisfy(handledIDs.contains)
         }
+    }
+
+    static func obsoleteNotificationIDs(_ pendingIDs: [String], keeping desiredIDs: Set<String>) -> [String] {
+        pendingIDs.filter { $0.hasPrefix(notificationPrefix) && !desiredIDs.contains($0) }
     }
 }
 

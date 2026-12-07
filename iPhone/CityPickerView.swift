@@ -1,12 +1,11 @@
 import SwiftUI
+import UIKit
 
 @MainActor
 struct CityPickerView: View {
-    let client: OpenMeteoClient
-    let selected: WeatherCity?
-    let onSelect: (WeatherCity) -> Void
-
+    @ObservedObject var store: PhoneStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @State private var query = ""
     @State private var results: [WeatherCity] = []
     @State private var isSearching = false
@@ -17,27 +16,49 @@ struct CityPickerView: View {
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    Button {
+                        dismiss()
+                        Task { await store.useCurrentLocation() }
+                    } label: {
+                        HStack {
+                            Label("使用当前位置", systemImage: "location.fill")
+                            Spacer()
+                            if store.location.usesCurrentLocation {
+                                Image(systemName: "checkmark")
+                                    .accessibilityLabel("已选择")
+                            }
+                        }
+                    }
+                    if store.locationError == .permission, let settings = URL(string: UIApplication.openSettingsURLString) {
+                        Button("打开系统设置") { openURL(settings) }
+                    }
+                } footer: {
+                    if let issue = store.locationError {
+                        Text(issue.localizedDescription)
+                    }
+                }
+
                 if searchTerm.count >= 2 {
-                    if isSearching {
-                        ProgressView("正在搜索")
-                    } else if searchFailed {
-                        Text("暂时无法搜索，请稍后重试。")
-                            .foregroundStyle(.secondary)
-                    } else if results.isEmpty {
-                        Text("没有匹配的城市，试试拼音或英文。")
-                            .foregroundStyle(.secondary)
-                    } else {
+                    Section("手动选择") {
+                        ForEach(localResults) { cityRow($0) }
                         ForEach(results) { cityRow($0) }
+                        if isSearching {
+                            ProgressView("正在搜索")
+                        } else if localResults.isEmpty && results.isEmpty {
+                            Text(searchFailed ? "暂时无法搜索。可以清空搜索，选择常用地点。" : "没有匹配的地点，试试城市名、区名或拼音。")
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 } else {
-                    Section("常用城市") {
-                        ForEach(Self.presets) { cityRow($0) }
+                    Section("手动选择") {
+                        ForEach(ForecastLocation.presets) { cityRow($0) }
                     }
                 }
             }
-            .navigationTitle("预报城市")
+            .navigationTitle("预报地点")
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "搜索城市")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "搜索城市或区")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { dismiss() }
@@ -51,12 +72,12 @@ struct CityPickerView: View {
 
     private func cityRow(_ city: WeatherCity) -> some View {
         Button {
-            onSelect(city)
+            store.select(city)
             dismiss()
         } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(city.name)
+                    Text(city.displayName)
                         .foregroundStyle(.primary)
                     if !city.subtitle.isEmpty {
                         Text(city.subtitle)
@@ -65,13 +86,17 @@ struct CityPickerView: View {
                     }
                 }
                 Spacer()
-                if city.id == selected?.id {
+                if !store.location.usesCurrentLocation && city.id == store.city?.id {
                     Image(systemName: "checkmark")
                         .foregroundStyle(.green)
                         .accessibilityLabel("已选择")
                 }
             }
         }
+    }
+
+    private var localResults: [WeatherCity] {
+        ForecastLocation.presets(matching: searchTerm)
     }
 
     private func search(_ term: String) async {
@@ -81,9 +106,18 @@ struct CityPickerView: View {
         guard isSearching else { return }
         do {
             try await Task.sleep(nanoseconds: 350_000_000)
-            let cities = try await client.searchCities(for: term)
+            let mapResults = (try? await PhoneLocation.searchPlaces(term)) ?? []
+            try Task.checkCancellation()
+            let cities: [WeatherCity]
+            if mapResults.isEmpty {
+                cities = try await store.client.searchCities(for: term)
+            } else {
+                cities = mapResults
+            }
             guard !Task.isCancelled, term == searchTerm else { return }
-            results = cities
+            results = Array(cities.filter { city in
+                !localResults.contains { $0.id == city.id || $0.displayName == city.displayName }
+            }.prefix(12))
             isSearching = false
         } catch {
             guard !Task.isCancelled, term == searchTerm else { return }
@@ -91,13 +125,4 @@ struct CityPickerView: View {
             searchFailed = true
         }
     }
-
-    private static let presets = [
-        WeatherCity(id: 1816670, name: "北京", region: nil, country: "中国", latitude: 39.9042, longitude: 116.4074),
-        WeatherCity(id: 1796236, name: "上海", region: nil, country: "中国", latitude: 31.2304, longitude: 121.4737),
-        WeatherCity(id: 1809858, name: "广州", region: "广东", country: "中国", latitude: 23.1291, longitude: 113.2644),
-        WeatherCity(id: 1795565, name: "深圳", region: "广东", country: "中国", latitude: 22.5431, longitude: 114.0579),
-        WeatherCity(id: 1808926, name: "杭州", region: "浙江", country: "中国", latitude: 30.2741, longitude: 120.1551),
-        WeatherCity(id: 1815286, name: "成都", region: "四川", country: "中国", latitude: 30.5728, longitude: 104.0668)
-    ]
 }

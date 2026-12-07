@@ -41,7 +41,7 @@ struct TodayView: View {
         .sheet(item: $sheet) { screen in
             switch screen {
             case .cities:
-                CityPickerView(client: store.client, selected: store.city, onSelect: store.select)
+                CityPickerView(store: store)
             case .settings:
                 ReminderSettingsView(store: store)
             }
@@ -64,14 +64,14 @@ struct TodayView: View {
                         .background(card, in: Circle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("提醒设置")
+                .accessibilityLabel("设置")
             }
             Button {
                 sheet = .cities
             } label: {
                 HStack(spacing: 7) {
-                    Image(systemName: "location")
-                    Text(store.city?.name ?? "选择城市")
+                    Image(systemName: store.location.usesCurrentLocation ? "location.fill" : "location")
+                    Text(store.city?.displayName ?? "选择地点")
                     Image(systemName: "chevron.down")
                         .font(.caption2.weight(.semibold))
                 }
@@ -82,7 +82,7 @@ struct TodayView: View {
                 .frame(minHeight: 44)
             }
             .buttonStyle(.plain)
-            .accessibilityHint("打开城市选择")
+            .accessibilityHint("打开预报地点选择")
         }
     }
 
@@ -96,6 +96,11 @@ struct TodayView: View {
             emptyCard
         }
 
+        if let issue = store.locationError {
+            Label(issue.localizedDescription, systemImage: "location.slash")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
         if let message = store.refreshError {
             Label(message, systemImage: "arrow.clockwise.circle")
                 .font(.footnote)
@@ -207,15 +212,15 @@ struct TodayView: View {
                 .font(.system(size: 29, weight: .medium))
                 .foregroundStyle(mint)
                 .accessibilityHidden(true)
-            if store.isRefreshing {
-                ProgressView("正在读取预报")
+            if store.isLocating || store.isRefreshing {
+                ProgressView(store.isLocating ? "正在取得当前位置" : "正在读取预报")
                     .tint(.white)
             } else if store.city == nil {
-                Text("先选一个城市")
+                Text("选择预报地点")
                     .font(.system(.title2, design: .serif, weight: .bold))
                 Text("查看当地穿衣建议，把提醒排到 Apple Watch。")
                     .foregroundStyle(.white.opacity(0.84))
-                Button("选择城市") { sheet = .cities }
+                Button("选择地点") { sheet = .cities }
                     .buttonStyle(.borderedProminent)
                     .tint(mint)
                     .foregroundStyle(pine)
@@ -310,7 +315,20 @@ struct TodayView: View {
 
     private var footer: some View {
         HStack(alignment: .top) {
-            Link("天气数据 · Open-Meteo", destination: URL(string: "https://open-meteo.com/")!)
+            if store.plan.source == .qWeather {
+                VStack(alignment: .leading, spacing: 4) {
+                    Link("天气数据 · 和风天气", destination: URL(string: "https://www.qweather.com/")!)
+                    ForEach(Array((store.plan.attributions ?? []).enumerated()), id: \.offset) { _, attribution in
+                        if let url = URL(string: attribution), url.scheme == "https", url.host != nil {
+                            Link(attribution, destination: url)
+                        } else {
+                            Text(attribution)
+                        }
+                    }
+                }
+            } else if store.plan.fetchedAt != nil {
+                Link("天气数据 · Open-Meteo", destination: URL(string: "https://open-meteo.com/")!)
+            }
             Spacer(minLength: 14)
             if let fetchedAt = store.plan.fetchedAt {
                 let zone = store.plan.timeZoneIdentifier.flatMap { TimeZone(identifier: $0) } ?? .current

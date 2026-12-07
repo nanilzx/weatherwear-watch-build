@@ -20,8 +20,15 @@ enum WatchWidgetCache {
     private static var location: URL? {
         guard let identifier = Bundle.main.object(forInfoDictionaryKey: "WeatherWearSharedGroup") as? String,
               !identifier.isEmpty else { return nil }
-        return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: identifier)?
-            .appendingPathComponent("weather-wear-widget-v1.json")
+        let identifiers = WatchWidgetSnapshot.sharedGroupIdentifiers(
+            configured: identifier, bundleIdentifier: Bundle.main.bundleIdentifier
+        )
+        for group in identifiers {
+            if let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) {
+                return container.appendingPathComponent("weather-wear-widget-v1.json")
+            }
+        }
+        return nil
     }
 
     private static func read(from url: URL) -> WatchWidgetSnapshot? {

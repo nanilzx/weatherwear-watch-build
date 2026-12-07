@@ -4,12 +4,19 @@ import Foundation
 
 @MainActor
 final class PhoneStore: ObservableObject {
-    static let refreshIdentifier = (Bundle.main.bundleIdentifier ?? "org.example.weatherwear") + ".forecast-refresh"
+    static let refreshIdentifier =
+        (Bundle.main.object(forInfoDictionaryKey: "BGTaskSchedulerPermittedIdentifiers") as? [String])?
+            .first { $0.hasSuffix(".forecast-refresh") }
+        ?? (Bundle.main.bundleIdentifier ?? "org.example.weatherwear") + ".forecast-refresh"
 
-    @Published private(set) var city: WeatherCity?
+    @Published private(set) var location: ForecastLocation
     @Published private(set) var plan: ReminderPlan
     @Published private(set) var isRefreshing = false
+    @Published private(set) var isLocating = false
+    @Published private(set) var locationError: PhoneLocationError?
     @Published private(set) var refreshError: String?
+    @Published private(set) var qWeatherHost: String?
+    @Published private(set) var keychainUnavailable = false
     @Published private(set) var watchStatus: PhoneConnection.Status = .connecting
     @Published var preferences: ReminderPreferences {
         didSet {
@@ -20,21 +27,43 @@ final class PhoneStore: ObservableObject {
         }
     }
 
+    var city: WeatherCity? { location.city }
+
     let client = OpenMeteoClient()
+    private let qWeather = QWeatherClient()
+    private let locator = PhoneLocation()
     private let defaults = UserDefaults.standard
     private let connection = PhoneConnection()
     private var forecast: WeatherForecast?
     private var activeRequestID: UUID?
+    private var activeInBackground = false
+
+    private enum LocationRequest {
+        case none, automatic, explicit
+    }
 
     init() {
         let defaults = UserDefaults.standard
-        let city = Self.read(WeatherCity.self, key: "selectedCity", from: defaults)
+        let manualCity = Self.read(WeatherCity.self, key: "selectedCity", from: defaults)
+        let location = Self.read(ForecastLocation.self, key: "forecastLocation", from: defaults)
+            ?? ForecastLocation(manualCity: manualCity)
         let cached = Self.read(WeatherForecast.self, key: "latestForecast", from: defaults)
         let preferences = Self.read(ReminderPreferences.self, key: "reminderPreferences", from: defaults) ?? .init()
-        self.city = city
-        self.forecast = cached?.city.id == city?.id ? cached : nil
+        self.location = location
         self.preferences = preferences
-        plan = .empty(cityName: city?.name, at: .now)
+        plan = .empty(cityName: location.city?.displayName, at: .now)
+        let source: WeatherSource?
+        do {
+            qWeatherHost = try QWeatherKeychain.load()?.host
+            source = qWeatherHost == nil ? .openMeteo : .qWeather
+        } catch {
+            keychainUnavailable = true
+            source = nil
+        }
+        if let city = location.city, let cached,
+           Self.matches(cached, city: city), source == nil || cached.provider == source {
+            forecast = cached
+        }
         connection.onStatus = { [weak self] in self?.watchStatus = $0 }
         rebuildPlan()
     }
@@ -45,57 +74,124 @@ final class PhoneStore: ObservableObject {
     }
 
     func select(_ city: WeatherCity) {
-        guard self.city?.id != city.id else { return }
-        self.city = city
-        save(city, key: "selectedCity")
-        forecast = nil
-        defaults.removeObject(forKey: "latestForecast")
+        var next = location
+        next.selectManual(city)
+        guard next != location || isLocating || locationError != nil else { return }
+        cancelRefresh()
+        locationError = nil
         refreshError = nil
-        activeRequestID = nil
-        isRefreshing = false
-        rebuildPlan()
+        adopt(next)
+        scheduleBackgroundRefresh()
         Task { await refresh(force: true) }
     }
 
-    func refresh(force: Bool = false) async {
-        guard let city else { return }
-        if activeRequestID != nil { return }
-        if !force, let forecast, Date.now.timeIntervalSince(forecast.fetchedAt) < 20 * 60 {
-            rebuildPlan()
-            return
-        }
+    func useCurrentLocation() async {
+        guard !isLocating else { return }
+        cancelRefresh()
+        await performRefresh(force: true, locationRequest: .explicit)
+    }
 
+    func refresh(force: Bool = false) async {
+        if activeInBackground, force || location.usesCurrentLocation { cancelRefresh() }
+        await performRefresh(force: force, locationRequest: location.usesCurrentLocation ? .automatic : .none)
+    }
+
+    private func performRefresh(force: Bool, locationRequest: LocationRequest, inBackground: Bool = false) async {
+        guard activeRequestID == nil, city != nil || locationRequest != .none else { return }
         let requestID = UUID()
         activeRequestID = requestID
+        activeInBackground = inBackground
         isRefreshing = true
         defer {
             if activeRequestID == requestID {
                 activeRequestID = nil
+                activeInBackground = false
                 isRefreshing = false
+                isLocating = false
             }
         }
 
+        if locationRequest != .none {
+            isLocating = true
+            locationError = nil
+            var next = location
+            do {
+                let place = try await locator.resolve(
+                    userInitiated: locationRequest == .explicit, previous: location.currentCity
+                )
+                guard activeRequestID == requestID, !Task.isCancelled else { return }
+                next.setCurrent(place)
+                adopt(next)
+            } catch {
+                guard activeRequestID == requestID, !Task.isCancelled, !(error is CancellationError) else { return }
+                let issue = (error as? PhoneLocationError) ?? .noFix
+                locationError = issue
+                if issue == .permission {
+                    next.fallBackToManual()
+                    adopt(next)
+                } else if location.usesCurrentLocation {
+                    rebuildPlan()
+                    return
+                }
+            }
+            isLocating = false
+            scheduleBackgroundRefresh()
+        }
+
+        guard let city else { return }
+        let credentials: QWeatherCredentials?
         do {
-            let updated = try await client.forecast(for: city)
+            credentials = try QWeatherKeychain.load()
+            qWeatherHost = credentials?.host
+            keychainUnavailable = false
+        } catch {
+            keychainUnavailable = true
+            rebuildPlan()
+            refreshError = error.localizedDescription
+            return
+        }
+        let provider: WeatherSource = credentials == nil ? .openMeteo : .qWeather
+        if let forecast, forecast.provider != provider {
+            clearForecast()
+            rebuildPlan()
+        }
+        if !force, locationRequest == .none, let forecast, Date.now.timeIntervalSince(forecast.fetchedAt) < 20 * 60 {
+            rebuildPlan()
+            return
+        }
+
+        refreshError = nil
+        do {
+            let incoming: WeatherForecast
+            if let credentials {
+                incoming = try await qWeather.forecast(for: city, credentials: credentials)
+            } else {
+                incoming = try await client.forecast(for: city)
+            }
             guard activeRequestID == requestID, !Task.isCancelled else { return }
+            let updated = keepingEarlierHours(in: incoming)
             forecast = updated
             save(updated, key: "latestForecast")
-            refreshError = nil
             rebuildPlan()
         } catch {
             guard activeRequestID == requestID, !Task.isCancelled else { return }
             rebuildPlan()
             let hasFreshCache = plan.validUntil.map { Date.now < $0 } ?? false
-            refreshError = hasFreshCache
-                ? "更新失败，正在使用上次的预报。"
-                : "天气暂时无法更新，请检查网络后重试。"
+            let message = (error as? QWeatherError)?.errorDescription ?? "天气暂时无法更新，请检查网络后重试。"
+            refreshError = hasFreshCache ? "\(message) 当前显示上次的预报。" : message
         }
     }
 
     func runBackgroundRefresh() async {
+        if activeRequestID == nil, location.usesCurrentLocation, !locator.canRefreshLastLocation {
+            var next = location
+            next.fallBackToManual()
+            locationError = .permission
+            adopt(next)
+        }
         scheduleBackgroundRefresh()
         connection.start()
-        await refresh(force: true)
+        await performRefresh(force: true, locationRequest: .none, inBackground: true)
     }
 
     func scheduleBackgroundRefresh() {
@@ -112,10 +208,75 @@ final class PhoneStore: ObservableObject {
         }
     }
 
+    func saveQWeather(host: String, key: String) throws {
+        let credentials = try QWeatherCredentials(host: host, key: key)
+        try QWeatherKeychain.save(credentials)
+        configurationChanged(host: credentials.host)
+    }
+
+    func removeQWeather() throws {
+        try QWeatherKeychain.remove()
+        configurationChanged(host: nil)
+    }
+
+    private func configurationChanged(host: String?) {
+        cancelRefresh()
+        qWeatherHost = host
+        keychainUnavailable = false
+        refreshError = nil
+        clearForecast()
+        rebuildPlan()
+        scheduleBackgroundRefresh()
+        Task { await refresh(force: true) }
+    }
+
+    private func adopt(_ next: ForecastLocation) {
+        guard location != next else { return }
+        location = next
+        save(next, key: "forecastLocation")
+        if let forecast, let city = next.city, Self.matches(forecast, city: city) { return }
+        clearForecast()
+        rebuildPlan()
+    }
+
+    private static func matches(_ forecast: WeatherForecast, city: WeatherCity) -> Bool {
+        forecast.city.id == city.id && forecast.city.displayName == city.displayName
+            && (forecast.provider != .qWeather || QWeatherClient.grid(for: forecast.city) == QWeatherClient.grid(for: city))
+    }
+
+    private func keepingEarlierHours(in updated: WeatherForecast) -> WeatherForecast {
+        guard updated.provider == .qWeather, let forecast, forecast.provider == updated.provider,
+              Self.matches(forecast, city: updated.city), forecast.freshUntil > updated.fetchedAt,
+              forecast.timeZoneIdentifier == updated.timeZoneIdentifier,
+              let first = updated.hours.first, let zone = TimeZone(identifier: updated.timeZoneIdentifier) else {
+            return updated
+        }
+        let today = WeatherDisplay.calendar(in: zone).startOfDay(for: updated.fetchedAt)
+        let earlier = forecast.hours.filter { $0.date >= today && $0.date < first.date && $0.date < updated.fetchedAt }
+        guard !earlier.isEmpty else { return updated }
+        return WeatherForecast(
+            city: updated.city, timeZoneIdentifier: updated.timeZoneIdentifier, fetchedAt: updated.fetchedAt,
+            hours: earlier + updated.hours, source: updated.source, attributions: updated.attributions
+        )
+    }
+
+    private func cancelRefresh() {
+        activeRequestID = nil
+        activeInBackground = false
+        locator.cancel()
+        isLocating = false
+        isRefreshing = false
+    }
+
+    private func clearForecast() {
+        forecast = nil
+        defaults.removeObject(forKey: "latestForecast")
+    }
+
     private func rebuildPlan() {
         let now = Date.now
         plan = forecast.map { ReminderPlanner.plan(for: $0, preferences: preferences, now: now) }
-            ?? .empty(cityName: city?.name, at: now)
+            ?? .empty(cityName: city?.displayName, at: now)
         connection.publish(plan)
     }
 

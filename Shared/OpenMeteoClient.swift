@@ -36,7 +36,7 @@ struct OpenMeteoClient: Sendable {
                 .init(name: "language", value: "zh"), .init(name: "format", value: "json")
             ]
         )
-        return try JSONDecoder().decode(GeocodingResponse.self, from: data).results ?? []
+        return try JSONDecoder().decode(GeocodingResponse.self, from: data).results?.map(\.city) ?? []
     }
 
     static func decodeForecast(_ data: Data, city: WeatherCity, fetchedAt: Date) throws -> WeatherForecast {
@@ -89,7 +89,33 @@ struct OpenMeteoClient: Sendable {
     }
 
     private struct GeocodingResponse: Decodable {
-        let results: [WeatherCity]?
+        struct Place: Decodable {
+            let id: Int
+            let name: String
+            let admin1: String?
+            let admin2: String?
+            let country: String?
+            let countryCode: String?
+            let timeZoneIdentifier: String?
+            let latitude: Double
+            let longitude: Double
+
+            enum CodingKeys: String, CodingKey {
+                case id, name, admin1, admin2, country, latitude, longitude
+                case countryCode = "country_code"
+                case timeZoneIdentifier = "timezone"
+            }
+
+            var city: WeatherCity {
+                let parent = countryCode == "CN" && name.hasSuffix("区") ? admin2 : nil
+                return WeatherCity(
+                    id: id, name: name, region: admin1, country: country, latitude: latitude, longitude: longitude,
+                    parentCity: parent, countryCode: countryCode, timeZoneIdentifier: timeZoneIdentifier
+                )
+            }
+        }
+
+        let results: [Place]?
     }
 
     private struct ForecastResponse: Decodable {

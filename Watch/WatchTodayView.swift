@@ -70,6 +70,17 @@ struct WatchTodayView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+
+        if plan.source == .qWeather, let validUntil = plan.validUntil, now < validUntil {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("天气数据 · 和风天气")
+                ForEach(Array((plan.attributions ?? []).enumerated()), id: \.offset) { _, attribution in
+                    Text(attribution)
+                }
+            }
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+        }
     }
 
     @ViewBuilder

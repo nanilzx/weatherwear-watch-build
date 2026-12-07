@@ -9,8 +9,7 @@ struct WeatherWearApp: App {
     var body: some Scene {
         WindowGroup {
             TodayView(store: store)
-                .task { await store.foreground() }
-                .onChange(of: scenePhase) { _, phase in
+                .onChange(of: scenePhase, initial: true) { _, phase in
                     switch phase {
                     case .active:
                         Task { await store.foreground() }

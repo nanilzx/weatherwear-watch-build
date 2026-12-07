@@ -17,5 +17,7 @@ struct WeatherWearWatchApp: App {
         .backgroundTask(.watchConnectivity) {
             await store.receiveInBackground()
         }
+
+        WKNotificationScene(controller: WatchNotificationController.self, category: WatchNotificationPayload.category)
     }
 }

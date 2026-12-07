@@ -10,6 +10,12 @@ final class ForecastRulesTests: XCTestCase {
         let change = try XCTUnwrap(plan.reminders.first { $0.kind == .layer })
         XCTAssertEqual(change.triggerAt, instant("2026-06-02T05:30:00Z"))
         XCTAssertTrue(change.body.contains("防风"))
+        let card = try XCTUnwrap(change.watchCard)
+        XCTAssertEqual(card.style, .wind)
+        XCTAssertEqual(card.heading, "添衣")
+        XCTAssertEqual(card.title, "防风外套")
+        XCTAssertEqual(card.detail, "14:00 起风变大")
+        XCTAssertEqual(card.secondaryDetail, "体感 23°C")
         let morning = try XCTUnwrap(plan.reminders.first { $0.kind == .morning })
         XCTAssertTrue(morning.body.contains("短袖"))
         XCTAssertTrue(morning.body.contains("防风"))
@@ -28,6 +34,9 @@ final class ForecastRulesTests: XCTestCase {
         let change = try XCTUnwrap(plan.reminders.first { $0.kind == .layer })
         XCTAssertEqual(change.triggerAt, instant("2026-06-02T06:30:00Z"))
         XCTAssertTrue(change.body.contains("外套"))
+        XCTAssertEqual(change.watchCard?.style, .cold)
+        XCTAssertEqual(change.watchCard?.detail, "15:00 体感转凉")
+        XCTAssertEqual(change.watchCard?.secondaryDetail, "体感 10°C")
     }
 
     func testRainAndUVCanBothAffectTheOutfit() {
@@ -55,6 +64,24 @@ final class ForecastRulesTests: XCTestCase {
         XCTAssertEqual(morning.triggerAt, instant("2026-06-01T23:30:00Z"))
     }
 
+    func testMorningCardUsesDepartureWeatherAndTimedCarryItems() throws {
+        let forecast = makeForecast(windyHours: 14...16, rainHours: 16...17)
+        var preferences = ReminderPreferences()
+        preferences.changesEnabled = false
+        let plan = ReminderPlanner.plan(for: forecast, preferences: preferences, now: local(6))
+        let morning = try XCTUnwrap(plan.reminders.first)
+        let decoded = try JSONDecoder().decode(WeatherReminder.self, from: JSONEncoder().encode(morning))
+        let card = try XCTUnwrap(decoded.watchCard)
+
+        XCTAssertEqual(plan.reminders.map(\.kind), [.morning])
+        XCTAssertEqual(card.title, "短袖出门")
+        XCTAssertEqual(card.detail, "上午 23°C")
+        XCTAssertEqual(card.actions, [
+            .init(icon: .jacket, title: "带防风外套", timing: "14:00 起风大"),
+            .init(icon: .umbrella, title: "带伞", timing: "16:00 前后可能下雨")
+        ])
+    }
+
     func testARevisedForecastMovesTheSamePendingReminderAndKeepsItsIdentity() throws {
         let before = ReminderPlanner.plan(
             for: makeForecast(windyHours: 14...16), preferences: .init(), now: local(6)
@@ -66,6 +93,7 @@ final class ForecastRulesTests: XCTestCase {
         let replacement = try XCTUnwrap(revision.reminders.first { $0.kind == .layer })
         XCTAssertEqual(previous.id, replacement.id)
         XCTAssertEqual(replacement.triggerAt, instant("2026-06-02T07:30:00Z"))
+        XCTAssertEqual(replacement.watchCard?.detail, "16:00 起风变大")
         XCTAssertFalse(revision.pending(at: local(8), handledIDs: Set(previous.actionIDs)).contains(replacement))
     }
 
@@ -86,6 +114,9 @@ final class ForecastRulesTests: XCTestCase {
         let notification = try XCTUnwrap(afternoon.first)
         XCTAssertEqual(notification.actionIDs.count, 2)
         XCTAssertTrue(notification.body.contains("雨具"))
+        XCTAssertEqual(notification.watchCard?.actions, [
+            .init(icon: .umbrella, title: "带伞", timing: "14:00 前后可能下雨")
+        ])
     }
 
     func testDecoderSkipsRowsWithMissingEssentialMeasurements() throws {

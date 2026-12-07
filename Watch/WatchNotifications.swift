@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import UserNotifications
 
 @MainActor
@@ -42,19 +43,28 @@ final class WatchNotifications {
 
     func installDelegate() {
         center.delegate = presentation
+        center.setNotificationCategories([
+            UNNotificationCategory(
+                identifier: WatchNotificationPayload.category, actions: [], intentIdentifiers: [], options: []
+            )
+        ])
     }
 
     func requestPermission() async throws {
         _ = try await center.requestAuthorization(options: [.alert, .sound])
     }
 
-    func sendTest() async throws {
+    func sendTest(using reminder: WeatherReminder?) async throws {
         let settings = await center.notificationSettings()
         guard Self.access(for: settings).canSchedule else { throw PreviewError.permissionNeeded }
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 5, repeats: false)
+        let preview = content(
+            title: "添衣通知测试",
+            body: reminder?.body ?? "这条提醒由 Apple Watch 发出。",
+            card: reminder?.watchCard
+        )
         let request = UNNotificationRequest(
-            identifier: "weatherWear.test", content: content(title: "添衣通知测试", body: "这条提醒由 Apple Watch 发出。"),
-            trigger: trigger
+            identifier: "weatherWear.test", content: preview, trigger: trigger
         )
         try await center.add(request)
     }
@@ -63,15 +73,14 @@ final class WatchNotifications {
         let settings = await center.notificationSettings()
         let access = Self.access(for: settings)
         let pending = await center.pendingNotificationRequests()
-        let owned = pending.filter { $0.identifier.hasPrefix(ReminderPlan.notificationPrefix) }
-        let byID = Dictionary(uniqueKeysWithValues: owned.map { ($0.identifier, $0) })
+        let byID = Dictionary(uniqueKeysWithValues: pending.map { ($0.identifier, $0) })
 
         var history = loadHistory()
         let now = Date.now
         history.recognizeDue(at: now)
         let desired = access.canSchedule ? plan.pending(at: now, handledIDs: Set(history.handled.keys)) : []
         let desiredIDs = Set(desired.map(\.id))
-        let obsolete = owned.map(\.identifier).filter { !desiredIDs.contains($0) }
+        let obsolete = ReminderPlan.obsoleteNotificationIDs(pending.map(\.identifier), keeping: desiredIDs)
         if !obsolete.isEmpty { center.removePendingNotificationRequests(withIdentifiers: obsolete) }
         history.scheduled = history.scheduled.filter { desiredIDs.contains($0.key) }
 
@@ -99,6 +108,8 @@ final class WatchNotifications {
               let date = trigger.nextTriggerDate() else { return false }
         return abs(date.timeIntervalSince(reminder.triggerAt)) < 1
             && request.content.title == reminder.title && request.content.body == reminder.body
+            && request.content.categoryIdentifier == (reminder.watchCard == nil ? "" : WatchNotificationPayload.category)
+            && WatchNotificationPayload.card(from: request.content) == reminder.watchCard
     }
 
     private func request(for reminder: WeatherReminder) -> UNNotificationRequest {
@@ -109,15 +120,21 @@ final class WatchNotifications {
         date.timeZone = calendar.timeZone
         let trigger = UNCalendarNotificationTrigger(dateMatching: date, repeats: false)
         return UNNotificationRequest(
-            identifier: reminder.id, content: content(title: reminder.title, body: reminder.body), trigger: trigger
+            identifier: reminder.id,
+            content: content(title: reminder.title, body: reminder.body, card: reminder.watchCard),
+            trigger: trigger
         )
     }
 
-    private func content(title: String, body: String) -> UNMutableNotificationContent {
+    private func content(title: String, body: String, card: WatchNotificationCard?) -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
         content.sound = .default
+        if let card, let data = try? JSONEncoder().encode(card) {
+            content.categoryIdentifier = WatchNotificationPayload.category
+            content.userInfo[WatchNotificationPayload.cardKey] = data
+        }
         return content
     }
 
@@ -142,12 +159,39 @@ final class WatchNotifications {
     }
 }
 
+enum WatchNotificationPayload {
+    static let category = "weatherWear.forecast.card"
+    static let cardKey = "weatherWear.watchCard"
+
+    static func card(from content: UNNotificationContent) -> WatchNotificationCard? {
+        guard let data = content.userInfo[cardKey] as? Data else { return nil }
+        return try? JSONDecoder().decode(WatchNotificationCard.self, from: data)
+    }
+}
+
+final class WatchNotificationController: WKUserNotificationHostingController<WatchNotificationCardView> {
+    private var card: WatchNotificationCard?
+    private var fallbackTitle = ""
+    private var fallbackBody = ""
+
+    override var body: WatchNotificationCardView {
+        WatchNotificationCardView(card: card, fallbackTitle: fallbackTitle, fallbackBody: fallbackBody)
+    }
+
+    override func didReceive(_ notification: UNNotification) {
+        let content = notification.request.content
+        card = WatchNotificationPayload.card(from: content)
+        fallbackTitle = content.title
+        fallbackBody = content.body
+    }
+}
+
 private final class NotificationPresentation: NSObject, UNUserNotificationCenterDelegate {
     func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
-        completionHandler([.banner, .sound])
+        completionHandler([.banner, .list, .sound])
     }
 }

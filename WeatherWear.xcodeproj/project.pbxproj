@@ -16,6 +16,22 @@
 			isa = PBXBuildFile;
 			fileRef = 0D27634CAC3453242F6B0B9F /* CityPickerView.swift */;
 		};
+		9BB26BE67BEE474390EB7701 /* ForecastLocation.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 9BB26BE67BEE474390EB7711 /* ForecastLocation.swift */;
+		};
+		9BB26BE67BEE474390EB7702 /* PhoneLocation.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 9BB26BE67BEE474390EB7712 /* PhoneLocation.swift */;
+		};
+		9BB26BE67BEE474390EB7703 /* QWeatherClient.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 9BB26BE67BEE474390EB7713 /* QWeatherClient.swift */;
+		};
+		9BB26BE67BEE474390EB7704 /* QWeatherKeychain.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 9BB26BE67BEE474390EB7714 /* QWeatherKeychain.swift */;
+		};
 		7F7C3E73D51AA79AF73FD97F /* Cumulus-LICENSE.txt in Resources */ = {
 			isa = PBXBuildFile;
 			fileRef = 8980A1FC5A03F8182C421BB6 /* Cumulus-LICENSE.txt */;
@@ -51,6 +67,38 @@
 		CCF4D69A2489FFF7F1C4ADEF /* TodayView.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 59011756A92113C0BF21C455 /* TodayView.swift */;
+		};
+		F03FCB3C864F47A7858381BB /* WatchArtwork in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = CB0F9364309D4D5EA85CA99D /* WatchArtwork */;
+		};
+		3C53F36DBAB64965A4C5062E /* WatchArtwork in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = CB0F9364309D4D5EA85CA99D /* WatchArtwork */;
+		};
+		38877D495C744507831F32C5 /* WatchArtwork.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 686397C7D8C04F75A2AC43D3 /* WatchArtwork.swift */;
+		};
+		649004B1CCF5443DA35F92E9 /* WatchArtwork.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 686397C7D8C04F75A2AC43D3 /* WatchArtwork.swift */;
+		};
+		4952946E074F4DCA93380E98 /* WatchNotificationCard.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 5F8B5EC2D71141F2805F8FEB /* WatchNotificationCard.swift */;
+		};
+		28413A102B1244F395A361A6 /* WatchNotificationCard.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 5F8B5EC2D71141F2805F8FEB /* WatchNotificationCard.swift */;
+		};
+		27DDA9F544814F72B11BF3C0 /* WatchNotificationCard.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 5F8B5EC2D71141F2805F8FEB /* WatchNotificationCard.swift */;
+		};
+		938DAA03F45D40F29E896066 /* WatchNotificationCardView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = D08502587B0C41F788BC4D87 /* WatchNotificationCardView.swift */;
 		};
 		D2B75E1AE3131A334BD53E4F /* WatchNotifications.swift in Sources */ = {
 			isa = PBXBuildFile;
@@ -180,6 +228,30 @@
 			path = CityPickerView.swift;
 			sourceTree = "<group>";
 		};
+		9BB26BE67BEE474390EB7711 /* ForecastLocation.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = ForecastLocation.swift;
+			sourceTree = "<group>";
+		};
+		9BB26BE67BEE474390EB7712 /* PhoneLocation.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = PhoneLocation.swift;
+			sourceTree = "<group>";
+		};
+		9BB26BE67BEE474390EB7713 /* QWeatherClient.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = QWeatherClient.swift;
+			sourceTree = "<group>";
+		};
+		9BB26BE67BEE474390EB7714 /* QWeatherKeychain.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = QWeatherKeychain.swift;
+			sourceTree = "<group>";
+		};
 		8980A1FC5A03F8182C421BB6 /* Cumulus-LICENSE.txt */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = text;
@@ -250,6 +322,30 @@
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
 			path = TodayView.swift;
+			sourceTree = "<group>";
+		};
+		CB0F9364309D4D5EA85CA99D /* WatchArtwork */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = folder;
+			path = WatchArtwork;
+			sourceTree = "<group>";
+		};
+		686397C7D8C04F75A2AC43D3 /* WatchArtwork.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = WatchArtwork.swift;
+			sourceTree = "<group>";
+		};
+		5F8B5EC2D71141F2805F8FEB /* WatchNotificationCard.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = WatchNotificationCard.swift;
+			sourceTree = "<group>";
+		};
+		D08502587B0C41F788BC4D87 /* WatchNotificationCardView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = WatchNotificationCardView.swift;
 			sourceTree = "<group>";
 		};
 		5E80386F797658BE0FC6BD68 /* WatchNotifications.swift */ = {
@@ -379,6 +475,7 @@
 				092F785130F95D4567887437 /* Watch */,
 				C832A0ACE90BC7754F0EFFBE /* WatchWidget */,
 				04B11DE0473D3D3B518AC26F /* WatchWidgetSupport */,
+				CB0F9364309D4D5EA85CA99D /* WatchArtwork */,
 				5619E268CFFE28118C19FC6A /* Config */,
 				0E3ACC3CB33FF2C6EBD5FB72 /* ThirdPartyNotices */,
 				00C45FD35CB0F9C5F764F070 /* Products */,
@@ -398,9 +495,12 @@
 		44C7E229889FE9D1BB841A79 /* Shared */ = {
 			isa = PBXGroup;
 			children = (
+				9BB26BE67BEE474390EB7711 /* ForecastLocation.swift */,
 				DCD8B852D83DE741B4AF5AE7 /* OpenMeteoClient.swift */,
 				6A3B88508C9FC8D2982E767C /* OutfitRules.swift */,
+				9BB26BE67BEE474390EB7713 /* QWeatherClient.swift */,
 				0A54384EB482D4A04BAE5997 /* ReminderPlanner.swift */,
+				5F8B5EC2D71141F2805F8FEB /* WatchNotificationCard.swift */,
 				BEB8F34848670BE0197950EE /* WatchWidgetSnapshot.swift */,
 				1716387E7520E6BCAFA4BFA8 /* WeatherModels.swift */,
 			);
@@ -418,6 +518,7 @@
 		092F785130F95D4567887437 /* Watch */ = {
 			isa = PBXGroup;
 			children = (
+				D08502587B0C41F788BC4D87 /* WatchNotificationCardView.swift */,
 				5E80386F797658BE0FC6BD68 /* WatchNotifications.swift */,
 				BBDE23BD091DAA6F2203BE5D /* WatchStore.swift */,
 				35E46B4B5EF906EA79CAF5BE /* WatchTodayView.swift */,
@@ -442,6 +543,7 @@
 		04B11DE0473D3D3B518AC26F /* WatchWidgetSupport */ = {
 			isa = PBXGroup;
 			children = (
+				686397C7D8C04F75A2AC43D3 /* WatchArtwork.swift */,
 				758A0C7701C8E1256F8956A4 /* WatchWidgetCache.swift */,
 				322AD1FC02544253CBD852BD /* WatchWidgetCardView.swift */,
 			);
@@ -453,7 +555,9 @@
 			children = (
 				0D27634CAC3453242F6B0B9F /* CityPickerView.swift */,
 				DCEEC043E48BCDCF9987A60A /* PhoneConnection.swift */,
+				9BB26BE67BEE474390EB7712 /* PhoneLocation.swift */,
 				AEA26F3D6A776230D32002D0 /* PhoneStore.swift */,
+				9BB26BE67BEE474390EB7714 /* QWeatherKeychain.swift */,
 				6AC01E91C1D5EE66C15F6ED4 /* ReminderSettingsView.swift */,
 				59011756A92113C0BF21C455 /* TodayView.swift */,
 				CA0206C186A6C73A4DE1776D /* WeatherWearApp.swift */,
@@ -580,13 +684,16 @@
 			files = (
 				A6242FB3531887D56DD007AC /* Assets.xcassets in Resources */,
 				BAB192A54E3E1D1FC4A64DFF /* Cumulus-LICENSE.txt in Resources */,
+				F03FCB3C864F47A7858381BB /* WatchArtwork in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		7A679CBEB4B93E640FDFDAAC /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = ();
+			files = (
+				3C53F36DBAB64965A4C5062E /* WatchArtwork in Resources */,
+			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		6BAC287347240D198D54524B /* Sources */ = {
@@ -594,14 +701,19 @@
 			buildActionMask = 2147483647;
 			files = (
 				44B7C264AFBADDFDC88049E5 /* CityPickerView.swift in Sources */,
+				9BB26BE67BEE474390EB7701 /* ForecastLocation.swift in Sources */,
 				8ADBE5F0B533CEC099D5D745 /* PhoneConnection.swift in Sources */,
+				9BB26BE67BEE474390EB7702 /* PhoneLocation.swift in Sources */,
 				F91256B1E9EB51EF278CEBA8 /* PhoneStore.swift in Sources */,
+				9BB26BE67BEE474390EB7704 /* QWeatherKeychain.swift in Sources */,
 				02471DBBD794A4684FA9C9D3 /* ReminderSettingsView.swift in Sources */,
 				CCF4D69A2489FFF7F1C4ADEF /* TodayView.swift in Sources */,
 				89B0988B01A2786FD49058CA /* WeatherWearApp.swift in Sources */,
 				A62A8131B3696D97476EFE8E /* OpenMeteoClient.swift in Sources */,
 				DCC431AB34E951598E574F3A /* OutfitRules.swift in Sources */,
+				9BB26BE67BEE474390EB7703 /* QWeatherClient.swift in Sources */,
 				FFC4B84981C76C8C1935C9FA /* ReminderPlanner.swift in Sources */,
+				4952946E074F4DCA93380E98 /* WatchNotificationCard.swift in Sources */,
 				D6B850B82DEA10BC7C300A2E /* WeatherModels.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -610,6 +722,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				938DAA03F45D40F29E896066 /* WatchNotificationCardView.swift in Sources */,
+				28413A102B1244F395A361A6 /* WatchNotificationCard.swift in Sources */,
+				38877D495C744507831F32C5 /* WatchArtwork.swift in Sources */,
 				D2B75E1AE3131A334BD53E4F /* WatchNotifications.swift in Sources */,
 				AB01D843A6434CC63C83951E /* WatchStore.swift in Sources */,
 				F07936580267976D97190714 /* WatchTodayView.swift in Sources */,
@@ -625,6 +740,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				9276F44835B1474E200215AC /* WeatherWearWidget.swift in Sources */,
+				27DDA9F544814F72B11BF3C0 /* WatchNotificationCard.swift in Sources */,
+				649004B1CCF5443DA35F92E9 /* WatchArtwork.swift in Sources */,
 				AB9B1F34687F18281B305AC7 /* WeatherModels.swift in Sources */,
 				0DAC23C7DAEA36DF647EEE01 /* WatchWidgetSnapshot.swift in Sources */,
 				0436973EDAC69F64181325B6 /* WatchWidgetCache.swift in Sources */,
@@ -646,7 +763,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -671,7 +788,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -697,7 +814,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -735,7 +852,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -760,7 +877,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -786,7 +903,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
