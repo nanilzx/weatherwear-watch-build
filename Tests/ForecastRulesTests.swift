@@ -82,6 +82,33 @@ final class ForecastRulesTests: XCTestCase {
         ])
     }
 
+    func testMorningPreparationItemsSurvivePlanSyncAndNotificationPayload() throws {
+        let jacket = WatchNotificationCard.Action(icon: .jacket, title: "带防风外套", timing: "14:00 起风大")
+        let umbrella = WatchNotificationCard.Action(icon: .umbrella, title: "带伞", timing: "16:00 前后可能下雨")
+        let cases: [(forecast: WeatherForecast, actions: [WatchNotificationCard.Action])] = [
+            (makeForecast(), []),
+            (makeForecast(windyHours: 14...16), [jacket]),
+            (makeForecast(rainHours: 16...17), [umbrella]),
+            (makeForecast(windyHours: 14...16, rainHours: 16...17), [jacket, umbrella])
+        ]
+
+        for (forecast, actions) in cases {
+            let plan = ReminderPlanner.plan(for: forecast, preferences: .init(), now: local(6))
+            let original = try XCTUnwrap(plan.reminders.first { $0.kind == .morning }?.watchCard)
+            XCTAssertEqual(original.actions, actions)
+
+            let synced = try JSONDecoder().decode(ReminderPlan.self, from: JSONEncoder().encode(plan))
+            let card = try XCTUnwrap(synced.reminders.first { $0.kind == .morning }?.watchCard)
+            XCTAssertEqual(card, original)
+
+            let userInfo = try WatchNotificationPayload.userInfo(for: card)
+            let data = try PropertyListSerialization.data(fromPropertyList: userInfo, format: .binary, options: 0)
+            let restored = try PropertyListSerialization.propertyList(from: data, options: [], format: nil)
+            let delivered = try XCTUnwrap(restored as? [AnyHashable: Any])
+            XCTAssertEqual(WatchNotificationPayload.card(from: delivered), original)
+        }
+    }
+
     func testARevisedForecastMovesTheSamePendingReminderAndKeepsItsIdentity() throws {
         let before = ReminderPlanner.plan(
             for: makeForecast(windyHours: 14...16), preferences: .init(), now: local(6)

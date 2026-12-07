@@ -22,4 +22,30 @@ struct WatchNotificationCard: Codable, Equatable, Sendable {
     let secondaryDetail: String?
     let actions: [Action]
     var qWeatherAttributions: [String]? = nil
+
+    static let testMorning = Self(
+        style: .morning,
+        heading: "测试示例",
+        title: "短袖出门",
+        detail: "上午 23°C",
+        secondaryDetail: nil,
+        actions: [
+            .init(icon: .jacket, title: "带防风外套", timing: "14:00 起风大"),
+            .init(icon: .umbrella, title: "带伞", timing: "16:00 前后可能下雨")
+        ]
+    )
+}
+
+enum WatchNotificationPayload {
+    static let category = "weatherWear.forecast.card"
+    private static let cardKey = "weatherWear.watchCard"
+
+    static func userInfo(for card: WatchNotificationCard) throws -> [AnyHashable: Any] {
+        [cardKey: try JSONEncoder().encode(card)]
+    }
+
+    static func card(from userInfo: [AnyHashable: Any]) -> WatchNotificationCard? {
+        guard let data = userInfo[cardKey] as? Data else { return nil }
+        return try? JSONDecoder().decode(WatchNotificationCard.self, from: data)
+    }
 }

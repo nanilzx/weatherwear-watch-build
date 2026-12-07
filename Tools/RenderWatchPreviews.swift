@@ -146,9 +146,30 @@ private struct NotificationPreview: View {
     let examples: PreviewExamples
 
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            sample("早上出门", reminder: examples.morning)
-            sample("风变大前", reminder: examples.wind)
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(alignment: .top, spacing: 14) {
+                sample("早上出门", reminder: examples.morning)
+                sample("风变大前", reminder: examples.wind)
+            }
+            Text("窄内容区 · 128 pt")
+                .font(.system(size: 15, weight: .semibold))
+            HStack(alignment: .top, spacing: 12) {
+                compactSample("零项", card: examples.calmMorning)
+                compactSample("一项", card: examples.rainMorning)
+                compactSample("两项", card: .testMorning)
+                compactSample("两项 · 大字", card: .testMorning, textSize: .accessibility1)
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func compactSample(_ label: String, card: WatchNotificationCard, textSize: DynamicTypeSize = .large) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(label)
+                .font(.system(size: 12, weight: .semibold))
+            WatchNotificationCardView(card: card)
+                .dynamicTypeSize(textSize)
+                .frame(width: 128)
         }
     }
 
@@ -183,6 +204,8 @@ private struct PreviewExamples {
     let zone = TimeZone(identifier: "Asia/Shanghai")!
     let morning: WeatherReminder
     let wind: WeatherReminder
+    let calmMorning: WatchNotificationCard
+    let rainMorning: WatchNotificationCard
     let current: WatchWidgetCard
     let revised: WatchWidgetCard
     let combined: WatchWidgetCard
@@ -198,11 +221,15 @@ private struct PreviewExamples {
         let snapshot = WatchWidgetSnapshot(plan: original, scheduled: original.reminders)
         guard let morning = original.reminders.first(where: { $0.kind == .morning }),
               let wind = original.reminders.first(where: { $0.kind == .layer }),
+              let calmMorning = Self.plan().reminders.first(where: { $0.kind == .morning })?.watchCard,
+              let rainMorning = Self.plan(rainHour: 16).reminders.first(where: { $0.kind == .morning })?.watchCard,
               let expiry = original.validUntil, morning.watchCard != nil, wind.watchCard != nil else {
             throw RenderError.missingReminder
         }
         self.morning = morning
         self.wind = wind
+        self.calmMorning = calmMorning
+        self.rainMorning = rainMorning
         current = snapshot.card(at: shownAt)
         revised = WatchWidgetSnapshot(plan: update, scheduled: update.reminders).card(at: shownAt)
         combined = WatchWidgetSnapshot(plan: overlap, scheduled: overlap.reminders).card(at: shownAt)
@@ -211,10 +238,10 @@ private struct PreviewExamples {
         expired = snapshot.card(at: expiry)
     }
 
-    private static func plan(windHour: Int, rainHour: Int) -> ReminderPlan {
+    private static func plan(windHour: Int? = nil, rainHour: Int? = nil) -> ReminderPlan {
         let hours = (6...21).map { hour in
-            let windy = (windHour...(windHour + 2)).contains(hour)
-            let rainy = (rainHour...(rainHour + 1)).contains(hour)
+            let windy = windHour.map { ($0...($0 + 2)).contains(hour) } ?? false
+            let rainy = rainHour.map { ($0...($0 + 1)).contains(hour) } ?? false
             return WeatherHour(
                 date: date(hour), temperature: 23, apparentTemperature: windy ? 17 : 23,
                 windSpeed: windy ? 31 : 8, windGust: windy ? 46 : 12,

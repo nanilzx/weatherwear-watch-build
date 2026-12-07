@@ -5,7 +5,7 @@ struct WatchNotificationCardView: View {
     var fallbackTitle = ""
     var fallbackBody = ""
 
-    @ScaledMetric(relativeTo: .title2) private var headlineSize: CGFloat = 23
+    @ScaledMetric(relativeTo: .title2) private var headlineSize: CGFloat = 21
     @ScaledMetric(relativeTo: .footnote) private var detailSize: CGFloat = 12
 
     private let coolInk = Color(red: 0.94, green: 0.98, blue: 0.95)
@@ -37,6 +37,7 @@ struct WatchNotificationCardView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+        .lineLimit(nil)
         .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -44,30 +45,18 @@ struct WatchNotificationCardView: View {
         let morning = card.style == .morning
         let ink = morning ? warmInk : coolInk
         let muted = morning ? warmDetail : coolDetail
-        return VStack(alignment: .leading, spacing: morning ? 8 : 10) {
-            HStack(spacing: 4) {
-                VStack(alignment: .leading, spacing: 2) {
-                    if let heading = card.heading {
-                        Text(heading)
-                            .font(.system(size: headlineSize * 0.67, weight: .bold))
-                            .foregroundStyle(muted)
-                    }
-                    Text(card.title)
-                        .font(.system(size: headlineSize, weight: .bold))
+        return VStack(alignment: .leading, spacing: morning ? 5 : 10) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 0) {
+                    header(card, ink: ink, muted: muted)
+                        .fixedSize(horizontal: true, vertical: false)
+                    Spacer(minLength: 4)
+                    hero(for: card.style).icon(tinted: card.style == .cold)
+                        .frame(width: morning ? 26 : 38, height: morning ? 24 : 32)
                         .foregroundStyle(ink)
-                        .minimumScaleFactor(0.65)
-                        .lineLimit(card.title.count <= 6 ? 1 : 2)
-                        .accessibilityAddTraits(.isHeader)
-                    if morning {
-                        Text(card.detail)
-                            .font(.system(size: detailSize).monospacedDigit())
-                            .foregroundStyle(muted)
-                    }
+                        .accessibilityHidden(true)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                hero(for: card.style).icon(tinted: card.style == .cold)
-                    .frame(width: 38, height: 32)
-                    .foregroundStyle(ink)
+                header(card, ink: ink, muted: muted)
             }
             if !morning || !card.actions.isEmpty {
                 Rectangle()
@@ -91,13 +80,33 @@ struct WatchNotificationCardView: View {
                 actionRow(action, ink: ink, muted: muted)
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, morning ? 13 : 15)
+        .padding(.horizontal, 9)
+        .padding(.vertical, morning ? 9 : 15)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
             panelBackground(morning: morning)
                 .clipShape(RoundedRectangle(cornerRadius: 17))
         }
+    }
+
+    private func header(_ card: WatchNotificationCard, ink: Color, muted: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if let heading = card.heading {
+                Text(heading)
+                    .font(.system(size: headlineSize * 0.67, weight: .bold))
+                    .foregroundStyle(muted)
+            }
+            Text(card.title)
+                .font(.system(size: headlineSize, weight: .bold))
+                .foregroundStyle(ink)
+                .accessibilityAddTraits(.isHeader)
+            if card.style == .morning {
+                Text(card.detail)
+                    .font(.system(size: detailSize).monospacedDigit())
+                    .foregroundStyle(muted)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func actionRow(_ action: WatchNotificationCard.Action, ink: Color, muted: Color) -> some View {
@@ -118,6 +127,7 @@ struct WatchNotificationCardView: View {
                     .font(.system(size: detailSize - 1).monospacedDigit())
                     .foregroundStyle(muted)
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
     }

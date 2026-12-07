@@ -13,7 +13,7 @@
 1. 使用 Xcode 15 或更新版本，具体版本需支持设备系统。工程要求 iOS 17 和 watchOS 10 或更高版本。
 2. 双击 `WeatherWear.xcodeproj`。在 `WeatherWear`、`WeatherWearWatch` 和 `WeatherWearWidget` 三个目标的 `Signing & Capabilities` 中选择同一个开发团队。若 Bundle Identifier 已占用，修改 `Config/Identity.xcconfig` 中的 `WEATHER_WEAR_APP_ID`，三个目标的标识和 App Group 标识会一起调整。
 3. 配对 iPhone 和 Apple Watch，并按设备提示开启开发者模式。在 Xcode 选择 `WeatherWear` 方案和实际 iPhone 后运行。如手表上还未出现「添衣」，在 Xcode 选择 `WeatherWearWatch` 方案和配对的手表，再运行一次。 [Apple 跑真机说明](https://developer.apple.com/documentation/xcode/running-your-app-in-simulator-or-on-a-device)
-4. 在 iPhone 点击顶部地点，选「使用当前位置」并允许 App 使用期间定位，或手动搜索城市或区。打开手表上的「添衣」，点击「开启手表通知」并允许。在手表上点「发送测试提醒」，约 5 秒后检查通知。下一条已排提醒带有卡片时，测试通知会使用该卡片。通知的显示方式受手表通知设置和专注模式影响。
+4. 在 iPhone 点击顶部地点，选「使用当前位置」并允许 App 使用期间定位，或手动搜索城市或区。打开手表上的「添衣」，点击「开启手表通知」并允许。在手表上点「发送测试提醒」，约 5 秒后展开通知。卡片标有「测试示例」，显示 14:00 起风大时带防风外套、16:00 前后可能下雨时带伞。小屏可以上滑或转动数码表冠读完长通知。通知的显示方式受手表通知设置和专注模式影响。
 5. 将晨报改为预报地点当地时间的 2 到 3 分钟后。在手表上确认提示「已排」及下一条提醒的时间。收到通知后，可将晨报改回日常时间。
 
 ## 配置和风天气
@@ -50,7 +50,7 @@ GitHub Actions 的 `weatherwear-watchbridge-ipa` 产物提供该 IPA。在 Mac �
 
 ## GitHub Actions
 
-`Apple builds and Watch previews` 工作流可手动运行。它运行 Swift 测试、构建 iOS 与 watchOS 模拟器目标、检查小组件和图标资源的嵌入路径，并用工程里的 SwiftUI 视图在 macOS 上导出小组件与展开通知的示例 PNG。
+`Apple builds and Watch previews` 工作流可手动运行。它运行 Swift 测试、构建 iOS 与 watchOS 模拟器目标、检查小组件和图标资源的嵌入路径，并用工程里的 SwiftUI 视图在 macOS 上导出小组件与展开通知的示例 PNG。通知预览含 128 pt 宽的零项、一项、两项和大字示例。
 
 ## 数据来源
 
