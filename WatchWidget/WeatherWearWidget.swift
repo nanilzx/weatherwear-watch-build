@@ -10,7 +10,8 @@ private struct WristOutfitEntry: TimelineEntry {
             date: date,
             card: WatchWidgetCard(
                 symbol: "tshirt", title: "短袖", time: "13:30", detail: "加防风外套",
-                weather: .init(temperature: 23, condition: .partlyCloudy)
+                weather: .init(temperature: 22, condition: .clear),
+                placeName: "光明区", sky: .day, advice: "短袖出门"
             )
         )
     }
@@ -49,7 +50,7 @@ private struct WristOutfitWidgetView: View {
     var body: some View {
         WatchWidgetCardView(card: card, usesAppPalette: showsBackground && renderingMode == .fullColor)
             .containerBackground(for: .widget) {
-                WatchWidgetCardView.stackBackground
+                WatchWidgetCardView.stackBackground(for: card.sky)
             }
     }
 }
@@ -61,7 +62,7 @@ struct WeatherWearWidget: Widget {
             WristOutfitWidgetView(card: entry.card)
         }
         .configurationDisplayName("添衣")
-        .description("查看当前怎么穿和下一条天气提醒。")
+        .description("查看当地天气和穿衣建议。")
         .supportedFamilies([.accessoryRectangular])
     }
 }

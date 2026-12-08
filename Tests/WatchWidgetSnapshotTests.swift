@@ -127,6 +127,96 @@ final class WatchWidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(widget.card(at: local(12, 20)).detail, "出门前加件外套")
     }
 
+    func testSmartStackSkyUsesForecastLocalHourAndRainTakesPriority() {
+        let cases: [(hour: Int, code: Int, sky: WatchWidgetCard.Sky, symbol: String)] = [
+            (5, 0, .night, "moon.stars"),
+            (6, 0, .day, "sun.max"),
+            (16, 0, .day, "sun.max"),
+            (17, 0, .dusk, "sunset"),
+            (19, 0, .dusk, "sunset"),
+            (20, 0, .night, "moon.stars"),
+            (21, 2, .night, "cloud.moon"),
+            (22, 61, .rain, "cloud.rain"),
+            (18, 95, .rain, "cloud.bolt.rain")
+        ]
+
+        for test in cases {
+            let date = local(test.hour, 20)
+            let plan = widgetPlan(cityName: "深圳 · 光明区", hour: test.hour, conditionCode: test.code)
+            let card = WatchWidgetSnapshot(plan: plan, scheduled: []).card(at: date)
+            XCTAssertEqual(card.sky, test.sky)
+            XCTAssertEqual(card.stackSymbol, test.symbol)
+            XCTAssertEqual(card.placeName, "光明区")
+            XCTAssertEqual(card.advice, test.sky == .rain ? "出门带伞" : "短袖出门")
+        }
+    }
+
+    func testSmartStackUsesActualPlaceAndOmitsReminderTime() {
+        let longDistrict = "南山区粤海街道科技园社区"
+        let next = reminder(at: local(13, 30), action: "加防风外套")
+        let plan = widgetPlan(cityName: "深圳 · \(longDistrict)", hour: 12, reminders: [next])
+        let card = WatchWidgetSnapshot(plan: plan, scheduled: [next]).card(at: local(12, 20))
+
+        XCTAssertEqual(card.placeName, longDistrict)
+        XCTAssertTrue(card.stackAccessibilityText.contains(longDistrict))
+        XCTAssertTrue(card.stackAccessibilityText.contains("短袖出门"))
+        XCTAssertFalse(card.stackAccessibilityText.contains("13:30"))
+        XCTAssertEqual(card.time, "13:30")
+
+        for cityName in [nil, "", "当前位置", "上海"] {
+            let sample = widgetPlan(cityName: cityName, hour: 12)
+            let fallback = WatchWidgetSnapshot(plan: sample, scheduled: []).card(at: local(12, 20))
+            XCTAssertEqual(fallback.placeName, cityName == "上海" ? "上海" : nil)
+        }
+    }
+
+    func testStackUpdatesAfterSyncAndDropsStaleWeatherAtExpiry() throws {
+        let now = local(12, 20)
+        let empty = WatchWidgetSnapshot.unsynced.card(at: now)
+        XCTAssertNil(empty.weather)
+        XCTAssertEqual(empty.sky, .unavailable)
+        XCTAssertEqual(empty.title, "等待同步")
+
+        let plan = widgetPlan(cityName: "深圳 · 光明区", hour: 13, conditionCode: 61)
+        let syncedPlan = try JSONDecoder().decode(ReminderPlan.self, from: JSONEncoder().encode(plan))
+        let snapshot = WatchWidgetSnapshot(plan: syncedPlan, scheduled: [])
+        let cached = try JSONDecoder().decode(WatchWidgetSnapshot.self, from: JSONEncoder().encode(snapshot))
+        let gap = cached.card(at: now)
+        XCTAssertNil(gap.weather)
+        XCTAssertEqual(gap.sky, .unavailable)
+        XCTAssertEqual(gap.advice, "等待下一小时预报")
+
+        let current = cached.card(at: local(13))
+        XCTAssertEqual(current.weather, .init(temperature: 23, condition: .rain))
+        XCTAssertEqual(current.sky, .rain)
+        XCTAssertEqual(current.advice, "出门带伞")
+        XCTAssertEqual(current.placeName, "光明区")
+        XCTAssertTrue(cached.timelineDates(startingAt: now).contains(local(13)))
+
+        let expired = cached.card(at: try XCTUnwrap(plan.validUntil))
+        XCTAssertNil(expired.weather)
+        XCTAssertNil(expired.placeName)
+        XCTAssertNil(expired.advice)
+        XCTAssertEqual(expired.sky, .unavailable)
+        XCTAssertEqual(expired.title, "预报已过期")
+    }
+
+    private func widgetPlan(
+        cityName: String?, hour: Int, conditionCode: Int = 0, reminders: [WeatherReminder] = []
+    ) -> ReminderPlan {
+        let date = local(hour)
+        let sample = WeatherHour(
+            date: date, temperature: 23, apparentTemperature: 23, windSpeed: 8, windGust: 12,
+            rainChance: nil, rainAmount: nil, uvIndex: nil, conditionCode: conditionCode
+        )
+        let outfit = OutfitRules.advice(for: sample, warmth: .balanced)
+        return ReminderPlan(
+            cityName: cityName, timeZoneIdentifier: "Asia/Shanghai", generatedAt: date, fetchedAt: date,
+            validUntil: local(hour + 2), todaySummary: nil,
+            outlook: [OutfitSnapshot(hour: sample, outfit: outfit)], reminders: reminders
+        )
+    }
+
     private func plan(reminders: [WeatherReminder]) -> ReminderPlan {
         let outfit = OutfitAdvice(layer: .shortSleeves, windproof: false, precipitation: .none, sunProtection: false)
         return ReminderPlan(

@@ -85,43 +85,48 @@ private struct WidgetPreview: View {
     let examples: PreviewExamples
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 19) {
+        VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 14) {
-                placement("智能叠放", stack: true)
-                placement("表盘矩形位置", stack: false)
+                skySample("白天", card: examples.day)
+                skySample("黄昏", card: examples.dusk)
+            }
+            HStack(spacing: 14) {
+                skySample("夜间", card: examples.night)
+                skySample("雨天", card: examples.rain)
             }
             HStack(spacing: 10) {
-                smallSample("窄表盘 · 112 pt", card: examples.combined)
-                smallSample("原提醒", card: examples.current)
-                smallSample("预报更新后", card: examples.revised)
+                smallSample("窄卡片 · 112 pt", card: examples.narrow)
+                smallSample("等待同步", card: examples.unsynced)
+                smallSample("预报已过期", card: examples.expired)
             }
             HStack(spacing: 10) {
-                sample(examples.unsynced, stack: false, width: 148, height: 52).frame(maxWidth: .infinity)
-                sample(examples.noReminders, stack: false, width: 148, height: 52).frame(maxWidth: .infinity)
-                sample(examples.expired, stack: false, width: 148, height: 52).frame(maxWidth: .infinity)
+                smallSample("缺区名", card: examples.noPlace)
+                smallSample("等待下一小时", card: examples.forecastGap)
+                smallSample("矩形表盘 · 系统着色", card: examples.current, stack: false)
             }
         }
     }
 
-    private func placement(_ label: String, stack: Bool) -> some View {
-        VStack(spacing: 9) {
-            sample(examples.current, stack: stack, width: stack ? 167 : 144, height: stack ? 74 : 54)
-                .scaleEffect(1.54)
-                .frame(height: 130)
+    private func skySample(_ label: String, card: WatchWidgetCard) -> some View {
+        let width: CGFloat = 174, height: CGFloat = 66, scale: CGFloat = 1.45
+        return VStack(alignment: .leading, spacing: 9) {
             Text(label)
                 .font(.system(size: 15, weight: .semibold))
+            sample(card, stack: true, width: width, height: height)
+                .scaleEffect(scale, anchor: .topLeading)
+                .frame(width: width * scale, height: height * scale, alignment: .topLeading)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(.black.opacity(0.26), in: RoundedRectangle(cornerRadius: 17))
     }
 
-    private func smallSample(_ label: String, card: WatchWidgetCard) -> some View {
+    private func smallSample(_ label: String, card: WatchWidgetCard, stack: Bool = true) -> some View {
         VStack(spacing: 8) {
             Text(label)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.white.opacity(0.78))
-            sample(card, stack: false, width: 112, height: 47)
+                .foregroundStyle(.white.opacity(0.82))
+            sample(card, stack: stack, width: 112, height: 52)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 9)
@@ -130,13 +135,13 @@ private struct WidgetPreview: View {
 
     private func sample(_ card: WatchWidgetCard, stack: Bool, width: CGFloat, height: CGFloat) -> some View {
         WatchWidgetCardView(card: card, usesAppPalette: stack)
-            .padding(.horizontal, stack ? 11 : 0)
-            .padding(.vertical, stack ? 6 : 0)
+            .padding(.horizontal, stack ? 8 : 0)
+            .padding(.vertical, stack ? 4 : 0)
             .frame(width: width, height: height)
             .background {
                 if stack {
-                    WatchWidgetCardView.stackBackground
-                        .clipShape(RoundedRectangle(cornerRadius: 15))
+                    WatchWidgetCardView.stackBackground(for: card.sky)
+                        .clipShape(RoundedRectangle(cornerRadius: 13))
                 }
             }
     }
@@ -207,16 +212,18 @@ private struct PreviewExamples {
     let calmMorning: WatchNotificationCard
     let rainMorning: WatchNotificationCard
     let current: WatchWidgetCard
-    let revised: WatchWidgetCard
-    let combined: WatchWidgetCard
+    let day: WatchWidgetCard
+    let dusk: WatchWidgetCard
+    let night: WatchWidgetCard
+    let rain: WatchWidgetCard
+    let narrow: WatchWidgetCard
+    let noPlace: WatchWidgetCard
+    let forecastGap: WatchWidgetCard
     let unsynced: WatchWidgetCard
-    let noReminders: WatchWidgetCard
     let expired: WatchWidgetCard
 
     init() throws {
         let original = Self.plan(windHour: 14, rainHour: 16)
-        let update = Self.plan(windHour: 15, rainHour: 16)
-        let overlap = Self.plan(windHour: 14, rainHour: 14)
         let shownAt = Self.date(12, 56)
         let snapshot = WatchWidgetSnapshot(plan: original, scheduled: original.reminders)
         guard let morning = original.reminders.first(where: { $0.kind == .morning }),
@@ -231,11 +238,37 @@ private struct PreviewExamples {
         self.calmMorning = calmMorning
         self.rainMorning = rainMorning
         current = snapshot.card(at: shownAt)
-        revised = WatchWidgetSnapshot(plan: update, scheduled: update.reminders).card(at: shownAt)
-        combined = WatchWidgetSnapshot(plan: overlap, scheduled: overlap.reminders).card(at: shownAt)
+        day = Self.weatherCard(hour: 12, temperature: 22, apparent: 22, code: 0)
+        dusk = Self.weatherCard(hour: 18, temperature: 19, apparent: 11, code: 0)
+        night = Self.weatherCard(hour: 22, temperature: 15, apparent: 19, code: 0)
+        rain = Self.weatherCard(hour: 14, temperature: 18, apparent: 18, code: 61)
+        narrow = Self.weatherCard(
+            hour: 14, temperature: 18, apparent: 18, code: 61,
+            cityName: "深圳 · 南山区粤海街道科技园社区", usesQWeather: true
+        )
+        noPlace = Self.weatherCard(hour: 12, temperature: 22, apparent: 22, code: 0, cityName: nil)
+        forecastGap = Self.weatherCard(hour: 12, temperature: 22, apparent: 22, code: 0, hasCurrentHour: false)
         unsynced = WatchWidgetSnapshot.unsynced.card(at: shownAt)
-        noReminders = WatchWidgetSnapshot(plan: original, scheduled: []).card(at: shownAt)
         expired = snapshot.card(at: expiry)
+    }
+
+    private static func weatherCard(
+        hour: Int, temperature: Double, apparent: Double, code: Int, cityName: String? = "深圳 · 光明区",
+        usesQWeather: Bool = false, hasCurrentHour: Bool = true
+    ) -> WatchWidgetCard {
+        let now = date(hour)
+        let sample = WeatherHour(
+            date: hasCurrentHour ? now : date(hour + 1), temperature: temperature, apparentTemperature: apparent,
+            windSpeed: 8, windGust: 12, rainChance: code == 61 ? 80 : 0, rainAmount: code == 61 ? 0.8 : 0,
+            uvIndex: nil, conditionCode: code
+        )
+        let plan = ReminderPlan(
+            cityName: cityName, timeZoneIdentifier: "Asia/Shanghai", generatedAt: now, fetchedAt: now,
+            validUntil: date(hour + 3), todaySummary: nil,
+            outlook: [OutfitSnapshot(hour: sample, outfit: OutfitRules.advice(for: sample, warmth: .balanced))],
+            reminders: [], source: usesQWeather ? .qWeather : nil
+        )
+        return WatchWidgetSnapshot(plan: plan, scheduled: []).card(at: now)
     }
 
     private static func plan(windHour: Int? = nil, rainHour: Int? = nil) -> ReminderPlan {

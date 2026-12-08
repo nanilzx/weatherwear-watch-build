@@ -6,12 +6,45 @@ struct WatchWidgetCard: Equatable, Sendable {
         let condition: WeatherCondition
     }
 
+    enum Sky: Equatable, Sendable {
+        case day, dusk, night, rain, unavailable
+
+        init(condition: WeatherCondition, localHour: Int) {
+            switch (condition, localHour) {
+            case (.rain, _), (.storm, _): self = .rain
+            case (_, 6..<17): self = .day
+            case (_, 17..<20): self = .dusk
+            default: self = .night
+            }
+        }
+    }
+
     let symbol: String
     let title: String
     let time: String?
     let detail: String
     let weather: Weather?
     var qWeatherAttributions: [String]? = nil
+    var placeName: String? = nil
+    var sky: Sky = .unavailable
+    var advice: String? = nil
+
+    var stackSymbol: String {
+        guard let condition = weather?.condition else { return symbol }
+        switch (sky, condition) {
+        case (.dusk, .clear): return "sunset"
+        case (.night, .clear): return "moon.stars"
+        case (.night, .partlyCloudy): return "cloud.moon"
+        default: return condition.symbol
+        }
+    }
+
+    var stackAccessibilityText: String {
+        guard let weather else { return "\(title)。\(advice ?? detail)。" + attributionText }
+        let heading = [weather.condition.name, placeName].compactMap { $0 }.joined(separator: "，")
+        let recommendation = advice ?? title
+        return "\(heading)，\(WeatherDisplay.degrees(weather.temperature))。\(recommendation)。" + attributionText
+    }
 
     var weatherLabel: String { qWeatherAttributions == nil ? "现在穿" : "现在穿 · 和风天气" }
 
@@ -25,8 +58,11 @@ struct WatchWidgetCard: Equatable, Sendable {
             "现在穿\(title)，\($0.condition.name)，\(WeatherDisplay.degrees($0.temperature))。"
         } ?? "\(title)。"
         let reminder = time.map { "下一条提醒，\($0)，\(detail)。" } ?? "\(detail)。"
-        let attribution = qWeatherAttributions.map { (["天气数据由和风天气提供"] + $0).joined(separator: "。") } ?? ""
-        return current + reminder + attribution
+        return current + reminder + attributionText
+    }
+
+    private var attributionText: String {
+        qWeatherAttributions.map { (["天气数据由和风天气提供"] + $0).joined(separator: "。") } ?? ""
     }
 }
 
@@ -83,8 +119,30 @@ struct WatchWidgetSnapshot: Codable, Equatable, Sendable {
             time: next.map { WeatherDisplay.upcoming($0.triggerAt, in: zone, now: date) },
             detail: next.map { $0.compactAction ?? $0.title } ?? "暂无待发提醒",
             weather: outfit.map { .init(temperature: $0.hour.temperature, condition: $0.hour.condition) },
-            qWeatherAttributions: qWeatherAttributions
+            qWeatherAttributions: qWeatherAttributions,
+            placeName: placeName,
+            sky: outfit.map {
+                let hour = WeatherDisplay.calendar(in: zone).component(.hour, from: $0.hour.date)
+                return .init(condition: $0.hour.condition, localHour: hour)
+            } ?? .unavailable,
+            advice: outfit.map { Self.advice(for: $0.outfit) }
+                ?? (outfits.contains { $0.hour.date > date && $0.hour.date < expiresAt }
+                    ? "等待下一小时预报" : "在 iPhone 刷新天气")
         )
+    }
+
+    private var placeName: String? {
+        cityName?.components(separatedBy: " · ").reversed()
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .first { !$0.isEmpty && $0 != "当前位置" }
+    }
+
+    private static func advice(for outfit: OutfitAdvice) -> String {
+        switch outfit.precipitation {
+        case .rain: return "出门带伞"
+        case .snow: return "穿防水鞋"
+        case .none: return outfit.layer == .shortSleeves && !outfit.windproof ? "短袖出门" : outfit.compactClothing
+        }
     }
 
     func timelineDates(startingAt start: Date) -> [Date] {

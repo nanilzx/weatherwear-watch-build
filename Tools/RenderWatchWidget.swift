@@ -85,10 +85,7 @@ private struct PreviewBoard: View {
                 if tinted {
                     Color(red: 0.075, green: 0.085, blue: 0.084)
                 } else {
-                    LinearGradient(
-                        colors: [WatchWidgetCardView.pine, WatchWidgetCardView.spruce],
-                        startPoint: .topLeading, endPoint: .bottomTrailing
-                    )
+                    WatchWidgetCardView.stackBackground(for: card.sky)
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 14))
