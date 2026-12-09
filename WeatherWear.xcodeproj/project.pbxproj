@@ -84,6 +84,14 @@
 			isa = PBXBuildFile;
 			fileRef = 686397C7D8C04F75A2AC43D3 /* WatchArtwork.swift */;
 		};
+		F0416C36D954418986B6C9C9 /* WatchCardPalette.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 40DA425204B94D858F62AF4E /* WatchCardPalette.swift */;
+		};
+		0A971802E19A4E6DB037FEA3 /* WatchCardPalette.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 40DA425204B94D858F62AF4E /* WatchCardPalette.swift */;
+		};
 		4952946E074F4DCA93380E98 /* WatchNotificationCard.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 5F8B5EC2D71141F2805F8FEB /* WatchNotificationCard.swift */;
@@ -336,6 +344,12 @@
 			path = WatchArtwork.swift;
 			sourceTree = "<group>";
 		};
+		40DA425204B94D858F62AF4E /* WatchCardPalette.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = WatchCardPalette.swift;
+			sourceTree = "<group>";
+		};
 		5F8B5EC2D71141F2805F8FEB /* WatchNotificationCard.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -544,6 +558,7 @@
 			isa = PBXGroup;
 			children = (
 				686397C7D8C04F75A2AC43D3 /* WatchArtwork.swift */,
+				40DA425204B94D858F62AF4E /* WatchCardPalette.swift */,
 				758A0C7701C8E1256F8956A4 /* WatchWidgetCache.swift */,
 				322AD1FC02544253CBD852BD /* WatchWidgetCardView.swift */,
 			);
@@ -725,6 +740,7 @@
 				938DAA03F45D40F29E896066 /* WatchNotificationCardView.swift in Sources */,
 				28413A102B1244F395A361A6 /* WatchNotificationCard.swift in Sources */,
 				38877D495C744507831F32C5 /* WatchArtwork.swift in Sources */,
+				F0416C36D954418986B6C9C9 /* WatchCardPalette.swift in Sources */,
 				D2B75E1AE3131A334BD53E4F /* WatchNotifications.swift in Sources */,
 				AB01D843A6434CC63C83951E /* WatchStore.swift in Sources */,
 				F07936580267976D97190714 /* WatchTodayView.swift in Sources */,
@@ -742,6 +758,7 @@
 				9276F44835B1474E200215AC /* WeatherWearWidget.swift in Sources */,
 				27DDA9F544814F72B11BF3C0 /* WatchNotificationCard.swift in Sources */,
 				649004B1CCF5443DA35F92E9 /* WatchArtwork.swift in Sources */,
+				0A971802E19A4E6DB037FEA3 /* WatchCardPalette.swift in Sources */,
 				AB9B1F34687F18281B305AC7 /* WeatherModels.swift in Sources */,
 				0DAC23C7DAEA36DF647EEE01 /* WatchWidgetSnapshot.swift in Sources */,
 				0436973EDAC69F64181325B6 /* WatchWidgetCache.swift in Sources */,

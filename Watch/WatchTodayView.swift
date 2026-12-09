@@ -1,123 +1,207 @@
 import SwiftUI
 
+#if os(watchOS)
 @MainActor
 struct WatchTodayView: View {
     @ObservedObject var store: WatchStore
-    private let mint = Color(red: 0.73, green: 0.95, blue: 0.74)
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 TimelineView(.everyMinute) { context in
-                    VStack(alignment: .leading, spacing: 11) {
-                        today(at: context.date)
-                        notificationControls(at: context.date)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    WatchTodayContent(
+                        plan: store.plan, status: store.notificationStatus, now: context.date,
+                        testMessage: store.testMessage,
+                        enableNotifications: { Task { await store.enableNotifications() } },
+                        sendTestNotification: { Task { await store.testNotification() } }
+                    )
                     .padding(.horizontal, 3)
                 }
             }
             .navigationTitle("添衣")
         }
     }
+}
+#endif
 
-    @ViewBuilder
-    private func today(at now: Date) -> some View {
-        let plan = store.plan
-        let zone = plan.timeZoneIdentifier.flatMap { TimeZone(identifier: $0) } ?? .current
-        if let city = plan.cityName {
-            Label(city, systemImage: "location")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(mint)
-        }
+struct WatchTodayContent: View {
+    let plan: ReminderPlan
+    let status: WatchNotificationStatus
+    let now: Date
+    var testMessage: String?
+    let enableNotifications: () -> Void
+    let sendTestNotification: () -> Void
 
-        if let current = plan.snapshot(at: now) {
-            VStack(alignment: .leading, spacing: 5) {
-                Text(current.outfit.clothing)
-                    .font(.system(.title3, design: .serif, weight: .bold))
-                    .fixedSize(horizontal: false, vertical: true)
-                Label(
-                    "\(current.hour.condition.name) · 体感 \(WeatherDisplay.degrees(current.hour.apparentTemperature))",
-                    systemImage: current.hour.condition.symbol
-                )
+    @ScaledMetric(relativeTo: .largeTitle) private var temperatureSize: CGFloat = 34
+
+    private let reminderBackground = Color(red: 0.08, green: 0.13, blue: 0.22)
+    private let buttonTint = Color(red: 0.26, green: 0.42, blue: 0.66)
+
+    var body: some View {
+        let card = WatchWidgetSnapshot(plan: plan, scheduled: []).card(at: now)
+        let expiry = plan.validUntil ?? .distantPast
+        let pending = status.scheduled.filter { $0.triggerAt > now && $0.triggerAt < expiry }
+
+        VStack(alignment: .leading, spacing: 8) {
+            if let current = plan.snapshot(at: now) {
+                weatherCard(current, widget: card)
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    statusHeading(card.title, symbol: card.symbol)
+                    Text(card.advice ?? card.detail)
+                        .font(.footnote)
+                        .foregroundStyle(.white.opacity(0.92))
+                }
+                .watchCardSurface(WatchCardPalette.unavailable.background)
+            }
+            if let attributions = card.qWeatherAttributions {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("天气数据 · 和风天气")
+                    ForEach(Array(attributions.enumerated()), id: \.offset) { _, attribution in
+                        Text(attribution)
+                    }
+                }
                 .font(.caption2)
                 .foregroundStyle(.secondary)
-                if !current.outfit.accessories.isEmpty {
-                    Text(current.outfit.accessories.joined(separator: " · "))
-                        .font(.caption2.weight(.medium))
-                        .foregroundStyle(mint)
-                }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(9)
-            .background(.white.opacity(0.095), in: RoundedRectangle(cornerRadius: 14))
-        } else {
-            Text(plan.cityName == nil ? "在 iPhone 选择预报城市" : "等待 iPhone 更新天气")
-                .font(.headline)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-
-        if let next = store.notificationStatus.scheduled.first(where: { $0.triggerAt > now }) {
-            VStack(alignment: .leading, spacing: 4) {
-                Label(WeatherDisplay.upcoming(next.triggerAt, in: zone, now: now), systemImage: next.kind.symbol)
-                    .font(.caption2.monospacedDigit())
-                    .foregroundStyle(mint)
-                Text(next.title)
-                    .font(.footnote.weight(.semibold))
-                Text(next.body)
+            reminderControls(pending: pending)
+            if status.hadError {
+                Text("部分提醒未能安排，打开应用后会重试。")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
+            }
+            if let testMessage {
+                Text(testMessage)
+                    .font(.caption2)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
 
-        if plan.source == .qWeather, let validUntil = plan.validUntil, now < validUntil {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("天气数据 · 和风天气")
-                ForEach(Array((plan.attributions ?? []).enumerated()), id: \.offset) { _, attribution in
-                    Text(attribution)
+    private func weatherCard(_ current: OutfitSnapshot, widget: WatchWidgetCard) -> some View {
+        let palette = WatchCardPalette(sky: widget.sky)
+        let condition = current.hour.condition.name
+        let heading = widget.placeName.map { "\(condition) · \($0)" } ?? condition
+        let clothing = current.outfit.precipitation == .none
+            ? widget.advice ?? current.outfit.clothing
+            : current.outfit.clothing
+        return VStack(alignment: .leading, spacing: 3) {
+            HStack(alignment: .top, spacing: 5) {
+                Text(heading)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.92))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                WatchCardIcon(tint: palette.iconTint, size: 19) {
+                    Image(systemName: widget.stackSymbol)
                 }
             }
-            .font(.caption2)
-            .foregroundStyle(.secondary)
+            Text(WeatherDisplay.degrees(current.hour.temperature))
+                .font(.system(size: temperatureSize, weight: .medium).monospacedDigit())
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(clothing).font(.headline)
+            Text("体感 \(WeatherDisplay.degrees(current.hour.apparentTemperature))")
+                .font(.caption2.monospacedDigit())
+                .foregroundStyle(.white.opacity(0.92))
+            if !current.outfit.accessories.isEmpty {
+                Text(current.outfit.accessories.joined(separator: " · "))
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.92))
+            }
         }
+        .fixedSize(horizontal: false, vertical: true)
+        .watchCardSurface(palette.background)
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder
-    private func notificationControls(at now: Date) -> some View {
-        let status = store.notificationStatus
+    private func reminderControls(pending: [WeatherReminder]) -> some View {
         switch status.access {
-        case .undetermined:
-            Button("开启手表通知") { Task { await store.enableNotifications() } }
-                .tint(mint)
-        case .denied:
-            Text("请到手表的通知设置允许「添衣」提醒。")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+        case .undetermined, .denied:
+            VStack(alignment: .leading, spacing: 5) {
+                statusHeading("通知未开启", symbol: "bell.slash")
+                if status.access == .undetermined {
+                    controlButton("开启手表通知", tint: buttonTint, action: enableNotifications)
+                } else {
+                    Text("请到手表的通知设置允许「添衣」提醒。")
+                        .font(.caption2)
+                        .foregroundStyle(.white.opacity(0.92))
+                }
+            }
+            .watchCardSurface(WatchCardPalette.unavailable.background)
         case .quiet, .allowed:
+            if let next = pending.min(by: { $0.triggerAt < $1.triggerAt }) {
+                nextReminder(next)
+            } else {
+                statusHeading("暂无待发提醒", symbol: "bell")
+                    .watchCardSurface(reminderBackground)
+            }
             if status.access == .quiet {
                 Text("当前通知为静默显示。")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
-            let count = status.scheduled.filter { $0.triggerAt > now }.count
-            Text(count == 0 ? "暂无待发提醒" : "已排 \(count) 条提醒")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-            Button("发送测试提醒") { Task { await store.testNotification() } }
-                .tint(.gray)
-                .font(.footnote)
+            if !pending.isEmpty {
+                Text("已排 \(pending.count) 条提醒")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            controlButton("发送测试提醒", tint: reminderBackground, action: sendTestNotification)
         }
-        if status.hadError {
-            Text("部分提醒未能安排，打开应用后会重试。")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+    }
+
+    private func nextReminder(_ reminder: WeatherReminder) -> some View {
+        let zone = plan.timeZoneIdentifier.flatMap { TimeZone(identifier: $0) } ?? .current
+        let time = WeatherDisplay.upcoming(reminder.triggerAt, in: zone, now: now)
+        let detail: String
+        if let card = reminder.watchCard, card.style != .morning, card.actions.isEmpty {
+            detail = [card.detail, card.secondaryDetail].compactMap { $0 }.joined(separator: " · ")
+        } else {
+            detail = reminder.body
         }
-        if let message = store.testMessage {
-            Text(message)
-                .font(.caption2)
-                .foregroundStyle(mint)
-                .fixedSize(horizontal: false, vertical: true)
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Text("下一条提醒")
+                    .font(.caption.weight(.medium))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(time)
+                    .font(.caption2.weight(.semibold).monospacedDigit())
+                    .multilineTextAlignment(.trailing)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 4))
+            }
+            Text(reminder.compactAction ?? reminder.title).font(.footnote.weight(.semibold))
+            Text(detail)
+                .font(.caption2.monospacedDigit())
+                .foregroundStyle(.white.opacity(0.92))
         }
+        .fixedSize(horizontal: false, vertical: true)
+        .watchCardSurface(reminderBackground)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func statusHeading(_ title: String, symbol: String) -> some View {
+        HStack(spacing: 5) {
+            Text(title)
+                .font(.footnote.weight(.semibold))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            WatchCardIcon(tint: WatchCardPalette.night.iconTint) {
+                Image(systemName: symbol)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func controlButton(_ title: String, tint: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.footnote.weight(.semibold))
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(tint)
     }
 }

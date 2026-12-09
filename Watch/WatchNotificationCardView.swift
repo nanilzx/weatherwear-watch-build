@@ -5,13 +5,9 @@ struct WatchNotificationCardView: View {
     var fallbackTitle = ""
     var fallbackBody = ""
 
-    @ScaledMetric(relativeTo: .title2) private var headlineSize: CGFloat = 21
+    @ScaledMetric(relativeTo: .title2) private var headlineSize: CGFloat = 22
     @ScaledMetric(relativeTo: .footnote) private var detailSize: CGFloat = 12
-
-    private let coolInk = Color(red: 0.94, green: 0.98, blue: 0.95)
-    private let coolDetail = Color(red: 0.77, green: 0.88, blue: 0.83)
-    private let warmInk = Color(red: 1, green: 0.96, blue: 0.91)
-    private let warmDetail = Color(red: 0.94, green: 0.86, blue: 0.78)
+    @ScaledMetric(relativeTo: .caption2) private var labelSize: CGFloat = 11
 
     var body: some View {
         Group {
@@ -31,10 +27,12 @@ struct WatchNotificationCardView: View {
                 }
             } else {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(fallbackTitle).font(.headline)
+                    Text(fallbackTitle)
+                        .font(.headline)
+                        .accessibilityAddTraits(.isHeader)
                     Text(fallbackBody).font(.footnote)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .watchCardSurface(WatchCardPalette.unavailable.background)
             }
         }
         .lineLimit(nil)
@@ -42,92 +40,54 @@ struct WatchNotificationCardView: View {
     }
 
     private func panel(_ card: WatchNotificationCard) -> some View {
-        let morning = card.style == .morning
-        let ink = morning ? warmInk : coolInk
-        let muted = morning ? warmDetail : coolDetail
-        return VStack(alignment: .leading, spacing: morning ? 5 : 10) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 0) {
-                    header(card, ink: ink, muted: muted)
-                        .fixedSize(horizontal: true, vertical: false)
-                    Spacer(minLength: 4)
-                    hero(for: card.style).icon(tinted: card.style == .cold)
-                        .frame(width: morning ? 26 : 38, height: morning ? 24 : 32)
-                        .foregroundStyle(ink)
-                        .accessibilityHidden(true)
+        let (label, symbol, palette) = card.style.presentation
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .top, spacing: 5) {
+                Text(heading(for: card, label: label))
+                    .font(.system(size: labelSize, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.92))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                WatchCardIcon(tint: palette.iconTint, size: 19) {
+                    Image(systemName: symbol)
                 }
-                header(card, ink: ink, muted: muted)
-            }
-            if !morning || !card.actions.isEmpty {
-                Rectangle()
-                    .fill(ink.opacity(0.18))
-                    .frame(height: 1)
-            }
-            if !morning {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(card.detail)
-                        .font(.system(size: detailSize, weight: .semibold).monospacedDigit())
-                        .foregroundStyle(ink)
-                    if let secondary = card.secondaryDetail {
-                        Text(secondary)
-                            .font(.system(size: detailSize).monospacedDigit())
-                            .foregroundStyle(muted)
-                    }
-                }
-                .padding(.bottom, card.actions.isEmpty ? 5 : 0)
-            }
-            ForEach(card.actions, id: \.icon) { action in
-                actionRow(action, ink: ink, muted: muted)
-            }
-        }
-        .padding(.horizontal, 9)
-        .padding(.vertical, morning ? 9 : 15)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            panelBackground(morning: morning)
-                .clipShape(RoundedRectangle(cornerRadius: 17))
-        }
-    }
-
-    private func header(_ card: WatchNotificationCard, ink: Color, muted: Color) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            if let heading = card.heading {
-                Text(heading)
-                    .font(.system(size: headlineSize * 0.67, weight: .bold))
-                    .foregroundStyle(muted)
             }
             Text(card.title)
                 .font(.system(size: headlineSize, weight: .bold))
-                .foregroundStyle(ink)
                 .accessibilityAddTraits(.isHeader)
-            if card.style == .morning {
-                Text(card.detail)
-                    .font(.system(size: detailSize).monospacedDigit())
-                    .foregroundStyle(muted)
+            Text(card.detail)
+                .font(.system(size: detailSize, weight: .semibold).monospacedDigit())
+            if let secondary = card.secondaryDetail {
+                Text(secondary)
+                    .font(.system(size: labelSize).monospacedDigit())
+                    .foregroundStyle(.white.opacity(0.92))
+            }
+            if !card.actions.isEmpty {
+                Rectangle().fill(.white.opacity(0.22)).frame(height: 1)
+                    .padding(.vertical, 2)
+                ForEach(Array(card.actions.enumerated()), id: \.offset) { _, action in
+                    actionRow(action, tint: palette.iconTint)
+                }
             }
         }
-        .fixedSize(horizontal: false, vertical: true)
+        .watchCardSurface(palette.background)
     }
 
-    private func actionRow(_ action: WatchNotificationCard.Action, ink: Color, muted: Color) -> some View {
-        let rain = action.icon == .umbrella
-        let tint = rain ? Color(red: 1, green: 0.81, blue: 0.59) : Color(red: 0.79, green: 0.96, blue: 0.85)
-        return HStack(spacing: 6) {
-            actionIcon(action.icon)
-                .frame(width: 13, height: 13)
-                .foregroundStyle(tint)
-                .frame(width: 23, height: 23)
-                .background(tint.opacity(0.22), in: RoundedRectangle(cornerRadius: 7))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(action.title)
-                    .font(.system(size: detailSize, weight: .semibold))
-                    .foregroundStyle(ink)
-                Text(action.timing)
-                    .font(.system(size: detailSize - 1).monospacedDigit())
-                    .foregroundStyle(muted)
+    private func heading(for card: WatchNotificationCard, label: String) -> String {
+        if card.style == .morning { return card.heading ?? label }
+        return card.actions.isEmpty ? label : "天气变化"
+    }
+
+    private func actionRow(_ action: WatchNotificationCard.Action, tint: Color) -> some View {
+        HStack(alignment: .top, spacing: 6) {
+            WatchCardIcon(tint: action.icon == .sun ? WatchCardPalette.sun.iconTint : tint, size: 19) {
+                actionIcon(action.icon)
             }
-            .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(action.title).font(.system(size: detailSize, weight: .semibold))
+                Text(action.timing)
+                    .font(.system(size: labelSize).monospacedDigit())
+                    .foregroundStyle(.white.opacity(0.92))
+            }
         }
         .accessibilityElement(children: .combine)
     }
@@ -135,31 +95,23 @@ struct WatchNotificationCardView: View {
     @ViewBuilder
     private func actionIcon(_ icon: WatchNotificationCard.Action.Icon) -> some View {
         switch icon {
-        case .jacket: WatchArtwork.jacket.icon(tinted: true)
-        case .umbrella: WatchArtwork.umbrella.icon(tinted: true)
-        case .boots: Image(systemName: "shoe").resizable().scaledToFit()
-        case .sun: Image(systemName: "sun.max").resizable().scaledToFit()
+        case .jacket: WatchArtwork.jacket.icon(tinted: true).frame(width: 12, height: 12)
+        case .umbrella: WatchArtwork.umbrella.icon(tinted: true).frame(width: 12, height: 12)
+        case .boots: Image(systemName: "shoe")
+        case .sun: Image(systemName: "sun.max")
         }
     }
+}
 
-    private func hero(for style: WatchNotificationCard.Style) -> WatchArtwork {
-        switch style {
-        case .morning: .sunrise
-        case .wind: .wind
-        case .cold: .jacket
-        case .rain: .rain
-        case .snow: .snow
-        case .sun: .clearDay
-        }
-    }
-
-    private func panelBackground(morning: Bool) -> some View {
-        let upper = morning ? Color(red: 0.24, green: 0.21, blue: 0.17) : Color(red: 0.15, green: 0.27, blue: 0.25)
-        let lower = morning ? Color(red: 0.15, green: 0.17, blue: 0.14) : Color(red: 0.09, green: 0.17, blue: 0.16)
-        let glow = morning ? Color(red: 0.46, green: 0.32, blue: 0.24) : Color(red: 0.29, green: 0.45, blue: 0.38)
-        return ZStack {
-            LinearGradient(colors: [upper, lower], startPoint: .topLeading, endPoint: .bottom)
-            RadialGradient(colors: [glow.opacity(0.86), .clear], center: .topTrailing, startRadius: 0, endRadius: 160)
+private extension WatchNotificationCard.Style {
+    var presentation: (label: String, symbol: String, palette: WatchCardPalette) {
+        switch self {
+        case .morning: ("晨报", "sunrise", .day)
+        case .wind: ("大风加衣", "wind", .wind)
+        case .cold: ("降温加衣", "thermometer.low", .cold)
+        case .rain: ("降雨提醒", "cloud.rain", .rain)
+        case .snow: ("降雪提醒", "snowflake", .snow)
+        case .sun: ("防晒提醒", "sun.max", .sun)
         }
     }
 }

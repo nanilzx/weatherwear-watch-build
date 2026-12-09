@@ -18,6 +18,10 @@ struct RenderWatchPreviews {
             PreviewBoard(title: "腕上通知") { NotificationPreview(examples: examples) },
             to: output.appendingPathComponent("WeatherWear-Watch-Notification-Preview.png")
         )
+        try render(
+            PreviewBoard(title: "手表首页与状态") { HomePreview(examples: examples) },
+            to: output.appendingPathComponent("WeatherWear-Watch-Home-Preview.png")
+        )
     }
 
     @MainActor
@@ -153,16 +157,31 @@ private struct NotificationPreview: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .top, spacing: 14) {
-                sample("早上出门", reminder: examples.morning)
-                sample("风变大前", reminder: examples.wind)
+                ForEach(examples.notifications.prefix(3), id: \.id) { reminder in sample(reminder) }
+            }
+            HStack(alignment: .top, spacing: 14) {
+                ForEach(examples.notifications.suffix(3), id: \.id) { reminder in sample(reminder) }
             }
             Text("窄内容区 · 128 pt")
                 .font(.system(size: 15, weight: .semibold))
             HStack(alignment: .top, spacing: 12) {
                 compactSample("零项", card: examples.calmMorning)
                 compactSample("一项", card: examples.rainMorning)
-                compactSample("两项", card: .testMorning)
-                compactSample("两项 · 大字", card: .testMorning, textSize: .accessibility1)
+                compactSample("两项", card: examples.twoActionsMorning)
+                compactSample("三项", card: examples.threeActionsMorning)
+            }
+            .frame(maxWidth: .infinity)
+            HStack(alignment: .top, spacing: 14) {
+                sample(examples.combined)
+                compactSample("测试示例 · 大字", card: .testMorning, textSize: .accessibility1)
+                WatchFrame(time: "15:30") {
+                    WatchNotificationCardView(
+                        card: nil,
+                        fallbackTitle: "出门前带雨具",
+                        fallbackBody: "预计 16:00 起可能下雨（80%），出门带雨具。"
+                    )
+                }
+                .frame(maxWidth: .infinity)
             }
             .frame(maxWidth: .infinity)
         }
@@ -178,39 +197,86 @@ private struct NotificationPreview: View {
         }
     }
 
-    private func sample(_ label: String, reminder: WeatherReminder) -> some View {
-        VStack(spacing: 11) {
-            VStack(spacing: 10) {
-                HStack(spacing: 5) {
-                    PreviewAppIcon()
-                    Text("添衣").font(.system(size: 12, weight: .semibold))
-                    Spacer()
-                    Text(WeatherDisplay.clock(reminder.triggerAt, in: examples.zone))
-                        .font(.system(size: 11).monospacedDigit())
-                        .foregroundStyle(.white.opacity(0.75))
-                }
-                .padding(.horizontal, 4)
-                WatchNotificationCardView(card: reminder.watchCard)
-                    .frame(minHeight: 162, alignment: .top)
-            }
-            .padding(10)
-            .frame(width: 176)
-            .background(Color(red: 0.045, green: 0.064, blue: 0.064), in: RoundedRectangle(cornerRadius: 26))
-            .scaleEffect(1.42)
-            .frame(height: 310)
-            Text(label)
-                .font(.system(size: 15, weight: .semibold))
+    private func sample(_ reminder: WeatherReminder) -> some View {
+        WatchFrame(time: WeatherDisplay.clock(reminder.triggerAt, in: examples.zone)) {
+            WatchNotificationCardView(card: reminder.watchCard)
         }
         .frame(maxWidth: .infinity)
     }
 }
 
+private struct HomePreview: View {
+    let examples: PreviewExamples
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(alignment: .top, spacing: 14) {
+                sample("白天", plan: examples.homeDay, now: examples.homeDayTime,
+                       status: .init(access: .allowed, scheduled: examples.homeDay.reminders))
+                sample("夜间", plan: examples.homeNight, now: examples.homeNightTime,
+                       status: .init(access: .allowed))
+                sample("通知未开启", plan: examples.homeDay, now: examples.homeDayTime, status: .init())
+            }
+            HStack(alignment: .top, spacing: 14) {
+                sample("等待同步", plan: .empty(cityName: nil, at: examples.homeDayTime),
+                       now: examples.homeDayTime, status: .init(access: .allowed))
+                sample("预报已过期", plan: examples.homeDay, now: examples.expiry,
+                       status: .init(access: .allowed))
+            }
+        }
+    }
+
+    private func sample(_ label: String, plan: ReminderPlan, now: Date, status: WatchNotificationStatus) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(label)
+                .font(.system(size: 12, weight: .semibold))
+            WatchFrame(time: WeatherDisplay.clock(now, in: examples.zone)) {
+                WatchTodayContent(
+                    plan: plan, status: status, now: now,
+                    enableNotifications: {}, sendTestNotification: {}
+                )
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+private struct WatchFrame<Content: View>: View {
+    let time: String
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 5) {
+                PreviewAppIcon()
+                Text("添衣").font(.system(size: 12, weight: .semibold))
+                Spacer()
+                Text(time)
+                    .font(.system(size: 11).monospacedDigit())
+                    .foregroundStyle(.white.opacity(0.75))
+            }
+            .padding(.horizontal, 2)
+            content
+        }
+        .padding(10)
+        .frame(width: 176)
+        .background(Color(red: 0.04, green: 0.055, blue: 0.085), in: RoundedRectangle(cornerRadius: 22))
+    }
+}
+
 private struct PreviewExamples {
     let zone = TimeZone(identifier: "Asia/Shanghai")!
-    let morning: WeatherReminder
-    let wind: WeatherReminder
+    let notifications: [WeatherReminder]
+    let combined: WeatherReminder
     let calmMorning: WatchNotificationCard
     let rainMorning: WatchNotificationCard
+    let twoActionsMorning: WatchNotificationCard
+    let threeActionsMorning: WatchNotificationCard
+    let homeDay: ReminderPlan
+    let homeNight: ReminderPlan
+    let homeDayTime = Self.date(12, 56)
+    let homeNightTime = Self.date(20, 48)
+    let expiry: Date
     let current: WatchWidgetCard
     let day: WatchWidgetCard
     let dusk: WatchWidgetCard
@@ -224,19 +290,33 @@ private struct PreviewExamples {
 
     init() throws {
         let original = Self.plan(windHour: 14, rainHour: 16)
+        let rainOnly = Self.plan(rainHour: 16)
+        let allActions = Self.plan(windHour: 14, rainHour: 16, sunHour: 12)
         let shownAt = Self.date(12, 56)
         let snapshot = WatchWidgetSnapshot(plan: original, scheduled: original.reminders)
-        guard let morning = original.reminders.first(where: { $0.kind == .morning }),
-              let wind = original.reminders.first(where: { $0.kind == .layer }),
-              let calmMorning = Self.plan().reminders.first(where: { $0.kind == .morning })?.watchCard,
-              let rainMorning = Self.plan(rainHour: 16).reminders.first(where: { $0.kind == .morning })?.watchCard,
-              let expiry = original.validUntil, morning.watchCard != nil, wind.watchCard != nil else {
+        guard let calmMorning = try Self.reminder(.morning, in: Self.plan()).watchCard,
+              let rainMorning = try Self.reminder(.morning, in: rainOnly).watchCard,
+              let twoActionsMorning = try Self.reminder(.morning, in: original).watchCard,
+              let threeActionsMorning = try Self.reminder(.morning, in: allActions).watchCard,
+              let expiry = original.validUntil else {
             throw RenderError.missingReminder
         }
-        self.morning = morning
-        self.wind = wind
+        notifications = try [
+            Self.reminder(.morning, in: rainOnly),
+            Self.reminder(.wind, in: original),
+            Self.reminder(.cold, in: Self.plan(coldHour: 15)),
+            Self.reminder(.rain, in: Self.plan(rainHour: 20, source: .qWeather)),
+            Self.reminder(.snow, in: Self.plan(snowHour: 10)),
+            Self.reminder(.sun, in: allActions)
+        ]
+        combined = try Self.reminder(.wind, in: Self.plan(windHour: 14, rainHour: 14))
         self.calmMorning = calmMorning
         self.rainMorning = rainMorning
+        self.twoActionsMorning = twoActionsMorning
+        self.threeActionsMorning = threeActionsMorning
+        self.expiry = expiry
+        homeDay = Self.weatherPlan(hour: 12, temperature: 22, apparent: 23, code: 0, reminders: original.reminders)
+        homeNight = Self.weatherPlan(hour: 20, temperature: 15, apparent: 18, code: 0)
         current = snapshot.card(at: shownAt)
         day = Self.weatherCard(hour: 12, temperature: 22, apparent: 22, code: 0)
         dusk = Self.weatherCard(hour: 18, temperature: 19, apparent: 11, code: 0)
@@ -256,34 +336,59 @@ private struct PreviewExamples {
         hour: Int, temperature: Double, apparent: Double, code: Int, cityName: String? = "深圳 · 光明区",
         usesQWeather: Bool = false, hasCurrentHour: Bool = true
     ) -> WatchWidgetCard {
+        let plan = weatherPlan(
+            hour: hour, temperature: temperature, apparent: apparent, code: code, cityName: cityName,
+            usesQWeather: usesQWeather, hasCurrentHour: hasCurrentHour
+        )
+        return WatchWidgetSnapshot(plan: plan, scheduled: []).card(at: date(hour))
+    }
+
+    private static func weatherPlan(
+        hour: Int, temperature: Double, apparent: Double, code: Int, cityName: String? = "深圳 · 光明区",
+        usesQWeather: Bool = false, hasCurrentHour: Bool = true, reminders: [WeatherReminder] = []
+    ) -> ReminderPlan {
         let now = date(hour)
         let sample = WeatherHour(
             date: hasCurrentHour ? now : date(hour + 1), temperature: temperature, apparentTemperature: apparent,
             windSpeed: 8, windGust: 12, rainChance: code == 61 ? 80 : 0, rainAmount: code == 61 ? 0.8 : 0,
             uvIndex: nil, conditionCode: code
         )
-        let plan = ReminderPlan(
+        return ReminderPlan(
             cityName: cityName, timeZoneIdentifier: "Asia/Shanghai", generatedAt: now, fetchedAt: now,
-            validUntil: date(hour + 3), todaySummary: nil,
+            validUntil: date(hour + 5), todaySummary: nil,
             outlook: [OutfitSnapshot(hour: sample, outfit: OutfitRules.advice(for: sample, warmth: .balanced))],
-            reminders: [], source: usesQWeather ? .qWeather : nil
+            reminders: reminders, source: usesQWeather ? .qWeather : nil
         )
-        return WatchWidgetSnapshot(plan: plan, scheduled: []).card(at: now)
     }
 
-    private static func plan(windHour: Int? = nil, rainHour: Int? = nil) -> ReminderPlan {
+    private static func reminder(_ style: WatchNotificationCard.Style, in plan: ReminderPlan) throws -> WeatherReminder {
+        guard let reminder = plan.reminders.first(where: { $0.watchCard?.style == style }) else {
+            throw RenderError.missingReminder
+        }
+        return reminder
+    }
+
+    private static func plan(
+        windHour: Int? = nil, rainHour: Int? = nil, coldHour: Int? = nil,
+        snowHour: Int? = nil, sunHour: Int? = nil, source: WeatherSource? = nil
+    ) -> ReminderPlan {
+        let temperature: Double = snowHour == nil ? 23 : 1
         let hours = (6...21).map { hour in
             let windy = windHour.map { ($0...($0 + 2)).contains(hour) } ?? false
             let rainy = rainHour.map { ($0...($0 + 1)).contains(hour) } ?? false
+            let cold = coldHour.map { ($0...($0 + 2)).contains(hour) } ?? false
+            let code = hour == snowHour ? 71 : rainy ? 80 : 2
             return WeatherHour(
-                date: date(hour), temperature: 23, apparentTemperature: windy ? 17 : 23,
+                date: date(hour), temperature: temperature, apparentTemperature: windy ? 17 : cold ? 18 : temperature,
                 windSpeed: windy ? 31 : 8, windGust: windy ? 46 : 12,
                 rainChance: rainy ? 80 : 10, rainAmount: rainy ? 0.8 : 0,
-                uvIndex: 3, conditionCode: rainy ? 80 : 2
+                uvIndex: hour == sunHour ? 7 : 3, conditionCode: code
             )
         }
         let city = WeatherCity(id: 1796236, name: "上海", region: nil, country: nil, latitude: 31.23, longitude: 121.47)
-        let forecast = WeatherForecast(city: city, timeZoneIdentifier: "Asia/Shanghai", fetchedAt: date(6), hours: hours)
+        let forecast = WeatherForecast(
+            city: city, timeZoneIdentifier: "Asia/Shanghai", fetchedAt: date(6), hours: hours, source: source
+        )
         return ReminderPlanner.plan(for: forecast, preferences: .init(), now: date(6))
     }
 

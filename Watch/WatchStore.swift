@@ -6,7 +6,7 @@ import WidgetKit
 @MainActor
 final class WatchStore: ObservableObject {
     @Published private(set) var plan: ReminderPlan
-    @Published private(set) var notificationStatus = WatchNotifications.Status()
+    @Published private(set) var notificationStatus = WatchNotificationStatus()
     @Published private(set) var testMessage: String?
 
     private let defaults = UserDefaults.standard

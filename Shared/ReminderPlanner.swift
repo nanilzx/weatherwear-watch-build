@@ -253,7 +253,8 @@ enum ReminderPlanner {
         switch first.kind {
         case .layer:
             heading = "添衣"
-            title = first.sample.outfit.compactClothing
+            let outfit = first.sample.outfit
+            title = outfit.layer == .longSleeves ? first.action : outfit.compactClothing
             secondaryDetail = "体感 \(WeatherDisplay.degrees(first.sample.hour.apparentTemperature))C"
         case .rain:
             heading = nil

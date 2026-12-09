@@ -1,21 +1,24 @@
 import Foundation
-import SwiftUI
-import UserNotifications
 
-@MainActor
-final class WatchNotifications {
+struct WatchNotificationStatus {
     enum Access: Equatable {
         case undetermined, denied, quiet, allowed
 
         var canSchedule: Bool { self == .allowed || self == .quiet }
     }
 
-    struct Status {
-        var access: Access = .undetermined
-        var scheduled: [WeatherReminder] = []
-        var hadError = false
-    }
+    var access: Access = .undetermined
+    var scheduled: [WeatherReminder] = []
+    var hadError = false
+}
 
+#if os(watchOS)
+import SwiftUI
+import UserNotifications
+import WatchKit
+
+@MainActor
+final class WatchNotifications {
     private struct Scheduled: Codable {
         let date: Date
         let actionIDs: [String]
@@ -67,7 +70,7 @@ final class WatchNotifications {
         try await center.add(request)
     }
 
-    func update(_ plan: ReminderPlan) async -> Status {
+    func update(_ plan: ReminderPlan) async -> WatchNotificationStatus {
         let settings = await center.notificationSettings()
         let access = Self.access(for: settings)
         let pending = await center.pendingNotificationRequests()
@@ -82,7 +85,7 @@ final class WatchNotifications {
         if !obsolete.isEmpty { center.removePendingNotificationRequests(withIdentifiers: obsolete) }
         history.scheduled = history.scheduled.filter { desiredIDs.contains($0.key) }
 
-        var status = Status(access: access)
+        var status = WatchNotificationStatus(access: access)
         for reminder in desired {
             guard reminder.triggerAt > .now else { continue }
             do {
@@ -142,7 +145,7 @@ final class WatchNotifications {
         return history
     }
 
-    private static func access(for settings: UNNotificationSettings) -> Access {
+    private static func access(for settings: UNNotificationSettings) -> WatchNotificationStatus.Access {
         switch settings.authorizationStatus {
         case .notDetermined: .undetermined
         case .authorized: settings.alertSetting == .enabled ? .allowed : .quiet
@@ -183,3 +186,4 @@ private final class NotificationPresentation: NSObject, UNUserNotificationCenter
         completionHandler([.banner, .list, .sound])
     }
 }
+#endif

@@ -6,21 +6,7 @@ struct WatchWidgetCardView: View {
     let usesAppPalette: Bool
 
     static func stackBackground(for sky: WatchWidgetCard.Sky) -> some View {
-        let colors: [UInt32] = switch sky {
-        case .day: [0x2B4887, 0x326092, 0x47718C]
-        case .dusk: [0x574F74, 0x796785, 0x856157]
-        case .night: [0x070629, 0x04183D, 0x314B6D]
-        case .rain: [0x1F2A3F, 0x2D3F55, 0x4A5B6F]
-        case .unavailable: [0x202A38, 0x334355]
-        }
-        return LinearGradient(
-            colors: colors.map { rgb in
-                Color(red: Double((rgb >> 16) & 255) / 255,
-                      green: Double((rgb >> 8) & 255) / 255,
-                      blue: Double(rgb & 255) / 255)
-            },
-            startPoint: .top, endPoint: .bottom
-        )
+        WatchCardPalette(sky: sky).background
     }
 
     var body: some View {
@@ -94,19 +80,8 @@ struct WatchWidgetCardView: View {
     }
 
     private func stackIcon(scale: CGFloat) -> some View {
-        Image(systemName: card.stackSymbol)
-            .font(.system(size: 12 * scale, weight: .medium))
-            .foregroundStyle(iconTint)
-            .frame(width: 18 * scale, height: 18 * scale)
-            .background(.black.opacity(0.28), in: Circle())
-    }
-
-    private var iconTint: Color {
-        switch card.sky {
-        case .day: Color(red: 1, green: 0.89, blue: 0.60)
-        case .dusk: Color(red: 1, green: 0.79, blue: 0.61)
-        case .night, .rain: Color(red: 0.82, green: 0.91, blue: 1)
-        case .unavailable: .white
+        WatchCardIcon(tint: WatchCardPalette(sky: card.sky).iconTint, size: 18 * scale) {
+            Image(systemName: card.stackSymbol)
         }
     }
 
