@@ -68,6 +68,19 @@ final class PhoneStore: ObservableObject {
         rebuildPlan()
     }
 
+    #if WEATHERWEAR_PREVIEWS && targetEnvironment(simulator)
+    init(preview: PhonePreview) {
+        let forecast = preview.forecast
+        let preferences = ReminderPreferences()
+        location = ForecastLocation(manualCity: forecast?.city)
+        self.preferences = preferences
+        plan = forecast.map { ReminderPlanner.plan(for: $0, preferences: preferences, now: preview.now) }
+            ?? .empty(cityName: nil, at: preview.now)
+        if forecast != nil { qWeatherHost = "preview.qweatherapi.com" }
+        watchStatus = forecast == nil ? .unpaired : .submitted
+    }
+    #endif
+
     func foreground() async {
         connection.start()
         await refresh()

@@ -3,7 +3,7 @@ import SwiftUI
 enum WatchCardPalette {
     case day, dusk, night, rain, unavailable, wind, cold, snow, sun
 
-    init(sky: WatchWidgetCard.Sky) {
+    init(sky: WeatherSky) {
         switch sky {
         case .day: self = .day
         case .dusk: self = .dusk

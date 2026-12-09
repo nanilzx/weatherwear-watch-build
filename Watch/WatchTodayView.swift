@@ -154,12 +154,6 @@ struct WatchTodayContent: View {
     private func nextReminder(_ reminder: WeatherReminder) -> some View {
         let zone = plan.timeZoneIdentifier.flatMap { TimeZone(identifier: $0) } ?? .current
         let time = WeatherDisplay.upcoming(reminder.triggerAt, in: zone, now: now)
-        let detail: String
-        if let card = reminder.watchCard, card.style != .morning, card.actions.isEmpty {
-            detail = [card.detail, card.secondaryDetail].compactMap { $0 }.joined(separator: " · ")
-        } else {
-            detail = reminder.body
-        }
         return VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text("下一条提醒")
@@ -173,7 +167,7 @@ struct WatchTodayContent: View {
                     .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 4))
             }
             Text(reminder.compactAction ?? reminder.title).font(.footnote.weight(.semibold))
-            Text(detail)
+            Text(reminder.conciseBody)
                 .font(.caption2.monospacedDigit())
                 .foregroundStyle(.white.opacity(0.92))
         }

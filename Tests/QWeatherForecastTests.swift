@@ -109,6 +109,9 @@ final class QWeatherForecastTests: XCTestCase {
         let rain = try XCTUnwrap(plan.reminders.first { $0.kind == .rain })
         XCTAssertEqual(rain.triggerAt, utc("2026-06-05T05:30:00Z"))
         XCTAssertNil(plan.todaySummary)
+        XCTAssertEqual(plan.todayPreparation, [
+            .init(icon: .umbrella, title: "带伞", timing: "14:00 前后可能下雨")
+        ])
         XCTAssertFalse(plan.reminders.contains { $0.kind == .morning })
         XCTAssertEqual(rain.watchCard?.qWeatherAttributions, forecast.attributions)
     }

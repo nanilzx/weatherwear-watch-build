@@ -6,18 +6,7 @@ struct WatchWidgetCard: Equatable, Sendable {
         let condition: WeatherCondition
     }
 
-    enum Sky: Equatable, Sendable {
-        case day, dusk, night, rain, unavailable
-
-        init(condition: WeatherCondition, localHour: Int) {
-            switch (condition, localHour) {
-            case (.rain, _), (.storm, _): self = .rain
-            case (_, 6..<17): self = .day
-            case (_, 17..<20): self = .dusk
-            default: self = .night
-            }
-        }
-    }
+    typealias Sky = WeatherSky
 
     let symbol: String
     let title: String
@@ -31,12 +20,7 @@ struct WatchWidgetCard: Equatable, Sendable {
 
     var stackSymbol: String {
         guard let condition = weather?.condition else { return symbol }
-        switch (sky, condition) {
-        case (.dusk, .clear): return "sunset"
-        case (.night, .clear): return "moon.stars"
-        case (.night, .partlyCloudy): return "cloud.moon"
-        default: return condition.symbol
-        }
+        return sky.symbol(for: condition)
     }
 
     var stackAccessibilityText: String {

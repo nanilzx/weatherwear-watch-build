@@ -85,6 +85,28 @@ enum WeatherCondition: Equatable, Sendable {
     }
 }
 
+enum WeatherSky: Equatable, Sendable {
+    case day, dusk, night, rain, unavailable
+
+    init(condition: WeatherCondition, localHour: Int) {
+        switch (condition, localHour) {
+        case (.rain, _), (.storm, _): self = .rain
+        case (_, 6..<17): self = .day
+        case (_, 17..<20): self = .dusk
+        default: self = .night
+        }
+    }
+
+    func symbol(for condition: WeatherCondition) -> String {
+        switch (self, condition) {
+        case (.dusk, .clear): "sunset"
+        case (.night, .clear): "moon.stars"
+        case (.night, .partlyCloudy): "cloud.moon"
+        default: condition.symbol
+        }
+    }
+}
+
 struct WeatherHour: Codable, Equatable, Sendable {
     let date: Date
     let temperature: Double
@@ -229,6 +251,11 @@ struct WeatherReminder: Codable, Equatable, Identifiable, Sendable {
     let body: String
     var compactAction: String? = nil
     var watchCard: WatchNotificationCard? = nil
+
+    var conciseBody: String {
+        guard let watchCard, watchCard.style != .morning, watchCard.actions.isEmpty else { return body }
+        return [watchCard.detail, watchCard.secondaryDetail].compactMap { $0 }.joined(separator: " · ")
+    }
 }
 
 struct ReminderPlan: Codable, Equatable, Sendable {
@@ -245,6 +272,7 @@ struct ReminderPlan: Codable, Equatable, Sendable {
     let reminders: [WeatherReminder]
     var source: WeatherSource? = nil
     var attributions: [String]? = nil
+    var todayPreparation: [WatchNotificationCard.Action]? = nil
 
     static func empty(cityName: String?, at date: Date) -> Self {
         Self(

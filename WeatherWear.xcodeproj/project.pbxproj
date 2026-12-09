@@ -56,6 +56,22 @@
 			isa = PBXBuildFile;
 			fileRef = AEA26F3D6A776230D32002D0 /* PhoneStore.swift */;
 		};
+		E8B442F378CB40F1BA679458 /* PhoneTheme.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 3C82EB582CCB4949AF30AE93 /* PhoneTheme.swift */;
+		};
+		8A105B6DBE294DAE917B47B3 /* PhonePreview.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 493A81221589401288793315 /* PhonePreview.swift */;
+		};
+		396574410B594BD2AC878054 /* PhoneArtwork in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = B46D049ECDBE44CCB4FBEFCD /* PhoneArtwork */;
+		};
+		2BAD61C48D51498490AE4C62 /* WatchCardPalette.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 40DA425204B94D858F62AF4E /* WatchCardPalette.swift */;
+		};
 		FFC4B84981C76C8C1935C9FA /* ReminderPlanner.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 0A54384EB482D4A04BAE5997 /* ReminderPlanner.swift */;
@@ -312,6 +328,24 @@
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
 			path = PhoneStore.swift;
+			sourceTree = "<group>";
+		};
+		3C82EB582CCB4949AF30AE93 /* PhoneTheme.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = PhoneTheme.swift;
+			sourceTree = "<group>";
+		};
+		493A81221589401288793315 /* PhonePreview.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = PhonePreview.swift;
+			sourceTree = "<group>";
+		};
+		B46D049ECDBE44CCB4FBEFCD /* PhoneArtwork */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = folder;
+			path = PhoneArtwork;
 			sourceTree = "<group>";
 		};
 		0A54384EB482D4A04BAE5997 /* ReminderPlanner.swift */ = {
@@ -571,12 +605,15 @@
 				0D27634CAC3453242F6B0B9F /* CityPickerView.swift */,
 				DCEEC043E48BCDCF9987A60A /* PhoneConnection.swift */,
 				9BB26BE67BEE474390EB7712 /* PhoneLocation.swift */,
+				493A81221589401288793315 /* PhonePreview.swift */,
 				AEA26F3D6A776230D32002D0 /* PhoneStore.swift */,
+				3C82EB582CCB4949AF30AE93 /* PhoneTheme.swift */,
 				9BB26BE67BEE474390EB7714 /* QWeatherKeychain.swift */,
 				6AC01E91C1D5EE66C15F6ED4 /* ReminderSettingsView.swift */,
 				59011756A92113C0BF21C455 /* TodayView.swift */,
 				CA0206C186A6C73A4DE1776D /* WeatherWearApp.swift */,
 				B2B68E549B1172AF29D39DF5 /* Assets.xcassets */,
+				B46D049ECDBE44CCB4FBEFCD /* PhoneArtwork */,
 				6C190D6CD902025F39E4312B /* Info.plist */,
 			);
 			path = iPhone;
@@ -689,6 +726,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				28CFC6D738C1ECD810808D4D /* Assets.xcassets in Resources */,
+				396574410B594BD2AC878054 /* PhoneArtwork in Resources */,
 				7F7C3E73D51AA79AF73FD97F /* Cumulus-LICENSE.txt in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -719,7 +757,9 @@
 				9BB26BE67BEE474390EB7701 /* ForecastLocation.swift in Sources */,
 				8ADBE5F0B533CEC099D5D745 /* PhoneConnection.swift in Sources */,
 				9BB26BE67BEE474390EB7702 /* PhoneLocation.swift in Sources */,
+				8A105B6DBE294DAE917B47B3 /* PhonePreview.swift in Sources */,
 				F91256B1E9EB51EF278CEBA8 /* PhoneStore.swift in Sources */,
+				E8B442F378CB40F1BA679458 /* PhoneTheme.swift in Sources */,
 				9BB26BE67BEE474390EB7704 /* QWeatherKeychain.swift in Sources */,
 				02471DBBD794A4684FA9C9D3 /* ReminderSettingsView.swift in Sources */,
 				CCF4D69A2489FFF7F1C4ADEF /* TodayView.swift in Sources */,
@@ -729,6 +769,7 @@
 				9BB26BE67BEE474390EB7703 /* QWeatherClient.swift in Sources */,
 				FFC4B84981C76C8C1935C9FA /* ReminderPlanner.swift in Sources */,
 				4952946E074F4DCA93380E98 /* WatchNotificationCard.swift in Sources */,
+				2BAD61C48D51498490AE4C62 /* WatchCardPalette.swift in Sources */,
 				D6B850B82DEA10BC7C300A2E /* WeatherModels.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

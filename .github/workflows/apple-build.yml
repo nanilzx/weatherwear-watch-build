@@ -73,10 +73,28 @@ jobs:
       - name: Build the iPhone app, Apple Watch app, and widget
         run: |
           $derived = Join-Path $env:RUNNER_TEMP 'weatherwear-ios'
-          xcodebuild -project WeatherWear.xcodeproj -scheme WeatherWear -destination 'generic/platform=iOS Simulator' -derivedDataPath $derived CODE_SIGNING_ALLOWED=NO -quiet build
+          xcodebuild -project WeatherWear.xcodeproj -scheme WeatherWear -destination 'generic/platform=iOS Simulator' -derivedDataPath $derived CODE_SIGNING_ALLOWED=NO SWIFT_ACTIVE_COMPILATION_CONDITIONS=WEATHERWEAR_PREVIEWS -quiet build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $embedded = Join-Path $derived 'Build/Products/Debug-iphonesimulator/WeatherWear.app/Watch/WeatherWearWatch.app/PlugIns/WeatherWearWidget.appex'
+          $phone = Join-Path $derived 'Build/Products/Debug-iphonesimulator/WeatherWear.app'
+          $embedded = Join-Path $phone 'Watch/WeatherWearWatch.app/PlugIns/WeatherWearWidget.appex'
           if (-not (Test-Path -LiteralPath $embedded -PathType Container)) { throw "Embedded widget missing: $embedded" }
+          foreach ($file in 'sun.png','map-pin.png','device-watch.png','Tabler-Icons-LICENSE.txt') {
+            $resource = Join-Path $phone "PhoneArtwork/$file"
+            if (-not (Test-Path -LiteralPath $resource -PathType Leaf)) { throw "iPhone artwork missing: $resource" }
+          }
+
+      - name: Capture iPhone interface previews
+        run: |
+          $phone = Join-Path $env:RUNNER_TEMP 'weatherwear-ios/Build/Products/Debug-iphonesimulator/WeatherWear.app'
+          ./Tools/CapturePhonePreviews.ps1 -AppPath $phone -OutputDirectory (Join-Path $env:RUNNER_TEMP 'weatherwear-iphone-preview')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weatherwear-iphone-previews
+          path: ${{ runner.temp }}/weatherwear-iphone-preview/*.png
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Build the watchOS scheme directly
         run: |

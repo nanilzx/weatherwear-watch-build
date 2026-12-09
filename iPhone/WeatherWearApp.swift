@@ -8,20 +8,32 @@ struct WeatherWearApp: App {
 
     var body: some Scene {
         WindowGroup {
-            TodayView(store: store)
-                .onChange(of: scenePhase, initial: true) { _, phase in
-                    switch phase {
-                    case .active:
-                        Task { await store.foreground() }
-                    case .background:
-                        store.scheduleBackgroundRefresh()
-                    default:
-                        break
-                    }
-                }
+            #if WEATHERWEAR_PREVIEWS && targetEnvironment(simulator)
+            if let preview = PhonePreview.requested {
+                PhonePreviewView(preview: preview)
+            } else {
+                liveView
+            }
+            #else
+            liveView
+            #endif
         }
         .backgroundTask(.appRefresh(PhoneStore.refreshIdentifier)) {
             await store.runBackgroundRefresh()
         }
+    }
+
+    private var liveView: some View {
+        TodayView(store: store)
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                switch phase {
+                case .active:
+                    Task { await store.foreground() }
+                case .background:
+                    store.scheduleBackgroundRefresh()
+                default:
+                    break
+                }
+            }
     }
 }

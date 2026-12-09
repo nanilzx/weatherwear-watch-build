@@ -98,6 +98,7 @@ final class ForecastRulesTests: XCTestCase {
             XCTAssertEqual(original.actions, actions)
 
             let synced = try JSONDecoder().decode(ReminderPlan.self, from: JSONEncoder().encode(plan))
+            XCTAssertEqual(synced.todayPreparation, actions)
             let card = try XCTUnwrap(synced.reminders.first { $0.kind == .morning }?.watchCard)
             XCTAssertEqual(card, original)
 

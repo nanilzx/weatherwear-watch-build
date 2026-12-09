@@ -37,12 +37,16 @@ enum ReminderPlanner {
         var day = today
         var reminders: [WeatherReminder] = []
         var todaySummary: String?
+        var todayPreparation: [WatchNotificationCard.Action]?
         while day < validUntil {
             if let result = dayPlan(
                 on: day, calendar: calendar, forecast: forecast, samples: samples,
                 preferences: preferences, now: now, validUntil: validUntil
             ) {
-                if day == today { todaySummary = result.summary }
+                if day == today {
+                    todaySummary = result.summary
+                    todayPreparation = result.preparation
+                }
                 reminders.append(contentsOf: result.reminders)
             }
             guard let nextDay = calendar.date(byAdding: .day, value: 1, to: day), nextDay > day else { break }
@@ -54,14 +58,14 @@ enum ReminderPlanner {
             fetchedAt: forecast.fetchedAt, validUntil: validUntil, todaySummary: todaySummary,
             outlook: samples.filter { $0.hour.date > now.addingTimeInterval(-3600) && $0.hour.date < validUntil },
             reminders: reminders.sorted { $0.triggerAt < $1.triggerAt },
-            source: forecast.source, attributions: forecast.attributions
+            source: forecast.source, attributions: forecast.attributions, todayPreparation: todayPreparation
         )
     }
 
     private static func dayPlan(
         on day: Date, calendar: Calendar, forecast: WeatherForecast, samples: [OutfitSnapshot],
         preferences: ReminderPreferences, now: Date, validUntil: Date
-    ) -> (summary: String?, reminders: [WeatherReminder])? {
+    ) -> (summary: String?, preparation: [WatchNotificationCard.Action], reminders: [WeatherReminder])? {
         let hour = preferences.morningEnabled ? min(23, max(0, preferences.morningHour)) : 7
         let minute = preferences.morningEnabled ? min(59, max(0, preferences.morningMinute)) : 30
         guard let morning = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day),
@@ -108,7 +112,22 @@ enum ReminderPlanner {
                 alerts[index].watchCard?.qWeatherAttributions = forecast.attributions ?? []
             }
         }
-        return (report?.summary, alerts)
+        let preparation = report?.card.actions ?? changes
+            .filter { $0.sample.hour.date > now }
+            .map { preparationAction($0, in: calendar.timeZone) }
+        return (report?.summary, preparation, alerts)
+    }
+
+    private static func preparationAction(_ change: Change, in zone: TimeZone) -> WatchNotificationCard.Action {
+        let timing = change.timing(in: zone)
+        switch change.kind {
+        case .layer:
+            return .init(icon: .jacket, title: "带\(change.sample.outfit.compactClothing)", timing: timing)
+        case .rain:
+            return precipitationAction(for: change.sample, timing: timing)
+        case .sun, .morning:
+            return .init(icon: .sun, title: "做好防晒", timing: timing)
+        }
     }
 
     private static func changes(from baseline: OutfitSnapshot, during samples: [OutfitSnapshot]) -> [Change] {
