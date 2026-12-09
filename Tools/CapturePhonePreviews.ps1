@@ -32,7 +32,7 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 New-Item -Path $OutputDirectory -ItemType Directory -Force | Out-Null
 foreach ($screen in 'today','night','cities','settings','empty','weather-source') {
     $time = if ($screen -eq 'night') { '20:48' } else { '12:56' }
-    & xcrun simctl status_bar $deviceID override --time $time --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100
+    & xcrun simctl status_bar $deviceID override --time $time --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     & xcrun simctl launch --terminate-running-process $deviceID $bundleID --weatherwear-preview $screen
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
