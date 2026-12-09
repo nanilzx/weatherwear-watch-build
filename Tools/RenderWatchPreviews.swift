@@ -157,10 +157,14 @@ private struct NotificationPreview: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .top, spacing: 14) {
-                ForEach(examples.notifications.prefix(3), id: \.id) { reminder in sample(reminder) }
+                ForEach(Array(examples.notifications.prefix(3).enumerated()), id: \.offset) { _, reminder in
+                    sample(reminder)
+                }
             }
             HStack(alignment: .top, spacing: 14) {
-                ForEach(examples.notifications.suffix(3), id: \.id) { reminder in sample(reminder) }
+                ForEach(Array(examples.notifications.suffix(3).enumerated()), id: \.offset) { _, reminder in
+                    sample(reminder)
+                }
             }
             Text("窄内容区 · 128 pt")
                 .font(.system(size: 15, weight: .semibold))
@@ -173,7 +177,7 @@ private struct NotificationPreview: View {
             .frame(maxWidth: .infinity)
             HStack(alignment: .top, spacing: 14) {
                 sample(examples.combined)
-                compactSample("测试示例 · 大字", card: .testMorning, textSize: .accessibility1)
+                compactSample("测试示例 · 大字", card: .testMorning, textScale: 1.35)
                 WatchFrame(time: "15:30") {
                     WatchNotificationCardView(
                         card: nil,
@@ -187,12 +191,11 @@ private struct NotificationPreview: View {
         }
     }
 
-    private func compactSample(_ label: String, card: WatchNotificationCard, textSize: DynamicTypeSize = .large) -> some View {
+    private func compactSample(_ label: String, card: WatchNotificationCard, textScale: CGFloat = 1) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(label)
                 .font(.system(size: 12, weight: .semibold))
-            WatchNotificationCardView(card: card)
-                .dynamicTypeSize(textSize)
+            WatchNotificationCardView(card: card, textScale: textScale)
                 .frame(width: 128)
         }
     }

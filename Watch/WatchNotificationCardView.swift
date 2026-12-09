@@ -4,6 +4,7 @@ struct WatchNotificationCardView: View {
     let card: WatchNotificationCard?
     var fallbackTitle = ""
     var fallbackBody = ""
+    var textScale: CGFloat = 1
 
     @ScaledMetric(relativeTo: .title2) private var headlineSize: CGFloat = 22
     @ScaledMetric(relativeTo: .footnote) private var detailSize: CGFloat = 12
@@ -44,7 +45,7 @@ struct WatchNotificationCardView: View {
         return VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .top, spacing: 5) {
                 Text(heading(for: card, label: label))
-                    .font(.system(size: labelSize, weight: .medium))
+                    .font(.system(size: labelSize * textScale, weight: .medium))
                     .foregroundStyle(.white.opacity(0.92))
                     .frame(maxWidth: .infinity, alignment: .leading)
                 WatchCardIcon(tint: palette.iconTint, size: 19) {
@@ -52,13 +53,13 @@ struct WatchNotificationCardView: View {
                 }
             }
             Text(card.title)
-                .font(.system(size: headlineSize, weight: .bold))
+                .font(.system(size: headlineSize * textScale, weight: .bold))
                 .accessibilityAddTraits(.isHeader)
             Text(card.detail)
-                .font(.system(size: detailSize, weight: .semibold).monospacedDigit())
+                .font(.system(size: detailSize * textScale, weight: .semibold).monospacedDigit())
             if let secondary = card.secondaryDetail {
                 Text(secondary)
-                    .font(.system(size: labelSize).monospacedDigit())
+                    .font(.system(size: labelSize * textScale).monospacedDigit())
                     .foregroundStyle(.white.opacity(0.92))
             }
             if !card.actions.isEmpty {
@@ -83,9 +84,9 @@ struct WatchNotificationCardView: View {
                 actionIcon(action.icon)
             }
             VStack(alignment: .leading, spacing: 1) {
-                Text(action.title).font(.system(size: detailSize, weight: .semibold))
+                Text(action.title).font(.system(size: detailSize * textScale, weight: .semibold))
                 Text(action.timing)
-                    .font(.system(size: labelSize).monospacedDigit())
+                    .font(.system(size: labelSize * textScale).monospacedDigit())
                     .foregroundStyle(.white.opacity(0.92))
             }
         }

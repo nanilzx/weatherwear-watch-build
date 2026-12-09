@@ -194,14 +194,23 @@ struct WatchTodayContent: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
+    @ViewBuilder
     private func controlButton(_ title: String, tint: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.footnote.weight(.semibold))
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.borderedProminent)
-        .tint(tint)
+        let shape = RoundedRectangle(cornerRadius: 9)
+        let label = Text(title)
+            .font(.footnote.weight(.semibold))
+            .multilineTextAlignment(.center)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(tint, in: shape)
+            .contentShape(shape)
+        #if os(watchOS)
+        Button(action: action) { label }.buttonStyle(.plain)
+        #else
+        // ImageRenderer cannot draw a native AppKit-backed button.
+        label
+        #endif
     }
 }
