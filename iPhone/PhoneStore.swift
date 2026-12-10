@@ -8,6 +8,7 @@ final class PhoneStore: ObservableObject {
         (Bundle.main.object(forInfoDictionaryKey: "BGTaskSchedulerPermittedIdentifiers") as? [String])?
             .first { $0.hasSuffix(".forecast-refresh") }
         ?? (Bundle.main.bundleIdentifier ?? "org.example.weatherwear") + ".forecast-refresh"
+    private static let forecastRefreshInterval: TimeInterval = 10 * 60
 
     @Published private(set) var location: ForecastLocation
     @Published private(set) var plan: ReminderPlan
@@ -35,6 +36,7 @@ final class PhoneStore: ObservableObject {
     private let defaults = UserDefaults.standard
     private let connection = PhoneConnection()
     private var forecast: WeatherForecast?
+    private var lastForecastRequestAt: Date?
     private var activeRequestID: UUID?
     private var activeInBackground = false
 
@@ -86,6 +88,19 @@ final class PhoneStore: ObservableObject {
         await refresh()
     }
 
+    func runForegroundRefresh() async {
+        while !Task.isCancelled {
+            let now = Date.now
+            let delay = nextAutomaticRefreshDate(after: now)?.timeIntervalSince(now) ?? Self.forecastRefreshInterval
+            do {
+                try await Task.sleep(for: .seconds(delay))
+            } catch {
+                return
+            }
+            await refreshUsingSavedLocation(inBackground: false)
+        }
+    }
+
     func select(_ city: WeatherCity) {
         var next = location
         next.selectManual(city)
@@ -105,12 +120,12 @@ final class PhoneStore: ObservableObject {
     }
 
     func refresh(force: Bool = false) async {
-        if activeInBackground, force || location.usesCurrentLocation { cancelRefresh() }
+        if activeInBackground, force { cancelRefresh() }
         await performRefresh(force: force, locationRequest: location.usesCurrentLocation ? .automatic : .none)
     }
 
     private func performRefresh(force: Bool, locationRequest: LocationRequest, inBackground: Bool = false) async {
-        guard activeRequestID == nil, city != nil || locationRequest != .none else { return }
+        guard !Task.isCancelled, activeRequestID == nil, city != nil || locationRequest != .none else { return }
         let requestID = UUID()
         activeRequestID = requestID
         activeInBackground = inBackground
@@ -168,12 +183,13 @@ final class PhoneStore: ObservableObject {
             clearForecast()
             rebuildPlan()
         }
-        if !force, locationRequest == .none, let forecast, Date.now.timeIntervalSince(forecast.fetchedAt) < 20 * 60 {
+        if !force, nextAutomaticRefreshDate(after: .now) != nil {
             rebuildPlan()
             return
         }
 
         refreshError = nil
+        lastForecastRequestAt = .now
         do {
             let incoming: WeatherForecast
             if let credentials {
@@ -196,15 +212,27 @@ final class PhoneStore: ObservableObject {
     }
 
     func runBackgroundRefresh() async {
+        defer { scheduleBackgroundRefresh() }
+        connection.start()
+        await refreshUsingSavedLocation(inBackground: true)
+    }
+
+    private func refreshUsingSavedLocation(inBackground: Bool) async {
+        guard !Task.isCancelled else { return }
         if activeRequestID == nil, location.usesCurrentLocation, !locator.canRefreshLastLocation {
             var next = location
             next.fallBackToManual()
             locationError = .permission
             adopt(next)
         }
-        scheduleBackgroundRefresh()
-        connection.start()
-        await performRefresh(force: true, locationRequest: .none, inBackground: true)
+        await performRefresh(force: false, locationRequest: .none, inBackground: inBackground)
+    }
+
+    private func nextAutomaticRefreshDate(after now: Date) -> Date? {
+        // A failed request also counts toward the automatic cadence.
+        guard let lastRequest = lastForecastRequestAt ?? forecast?.fetchedAt, lastRequest <= now else { return nil }
+        let nextRequest = lastRequest.addingTimeInterval(Self.forecastRefreshInterval)
+        return nextRequest > now ? nextRequest : nil
     }
 
     func scheduleBackgroundRefresh() {
@@ -213,7 +241,8 @@ final class PhoneStore: ObservableObject {
             return
         }
         let request = BGAppRefreshTaskRequest(identifier: Self.refreshIdentifier)
-        request.earliestBeginDate = Date.now.addingTimeInterval(60 * 60)
+        let now = Date.now
+        request.earliestBeginDate = nextAutomaticRefreshDate(after: now) ?? now.addingTimeInterval(Self.forecastRefreshInterval)
         do {
             try BGTaskScheduler.shared.submit(request)
         } catch {
@@ -283,6 +312,7 @@ final class PhoneStore: ObservableObject {
 
     private func clearForecast() {
         forecast = nil
+        lastForecastRequestAt = nil
         defaults.removeObject(forKey: "latestForecast")
     }
 

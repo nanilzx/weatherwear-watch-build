@@ -25,6 +25,10 @@ struct WeatherWearApp: App {
 
     private var liveView: some View {
         TodayView(store: store)
+            .task(id: scenePhase) {
+                guard scenePhase == .active else { return }
+                await store.runForegroundRefresh()
+            }
             .onChange(of: scenePhase, initial: true) { _, phase in
                 switch phase {
                 case .active:
