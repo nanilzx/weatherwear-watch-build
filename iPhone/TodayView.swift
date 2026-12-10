@@ -5,7 +5,7 @@ struct TodayView: View {
     @ObservedObject var store: PhoneStore
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var textSize
-    @ScaledMetric(relativeTo: .largeTitle) private var temperatureSize: CGFloat = 64
+    @ScaledMetric(relativeTo: .largeTitle) private var temperatureSize: CGFloat = 44
     @State private var sheet: Screen?
     #if WEATHERWEAR_PREVIEWS && targetEnvironment(simulator)
     var previewTime: Date?
@@ -115,7 +115,6 @@ struct TodayView: View {
             let future = Array(plan.outlook.filter { $0.hour.date > now }.prefix(10))
             if !future.isEmpty { hourly(future, zone: zone) }
         }
-        wristReminders(plan.pending(at: now), zone: zone, now: now)
     }
 
     private func currentCard(_ current: OutfitSnapshot, zone: TimeZone) -> some View {
@@ -123,30 +122,19 @@ struct TodayView: View {
         let sky = WeatherSky(condition: hour.condition, localHour: WeatherDisplay.calendar(in: zone).component(.hour, from: hour.date))
         let palette = WatchCardPalette(sky: sky)
         let outfit = current.outfit.layer == .shortSleeves ? "短袖出门" : current.outfit.clothing
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 10) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(hour.condition.name).font(.subheadline.weight(.semibold))
-                    Text(WeatherDisplay.degrees(hour.temperature))
-                        .font(.system(size: temperatureSize, weight: .medium).monospacedDigit())
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.65)
-                }
-                Spacer(minLength: 0)
-                PhoneBadge(
-                    icon: PhoneGlyph.weather(hour.condition, sky: sky), tint: palette.iconTint, size: 64,
-                    background: .black.opacity(0.24)
-                )
-            }
+        let guidance = outfitHeadline(outfit)
+        let weather = currentWeather(hour, sky: sky, tint: palette.iconTint)
 
+        return VStack(alignment: .leading, spacing: 12) {
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: 9) {
-                    Text(outfit).font(.title2.weight(.bold)).fixedSize()
-                    feelsLike(hour).fixedSize()
+                HStack(spacing: 0) {
+                    guidance.fixedSize(horizontal: true, vertical: false)
+                    Spacer(minLength: 12)
+                    weather.fixedSize(horizontal: true, vertical: false)
                 }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(outfit).font(.title2.weight(.bold))
-                    feelsLike(hour)
+                VStack(alignment: .leading, spacing: 12) {
+                    guidance
+                    weather
                 }
             }
 
@@ -168,10 +156,37 @@ struct TodayView: View {
         .accessibilityElement(children: .contain)
     }
 
-    private func feelsLike(_ hour: WeatherHour) -> some View {
-        Text("体感 \(WeatherDisplay.degrees(hour.apparentTemperature))")
-            .font(.footnote.monospacedDigit())
-            .foregroundStyle(.white.opacity(0.92))
+    private func outfitHeadline(_ outfit: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("现在怎么穿")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white.opacity(0.92))
+            Text(outfit)
+                .font(.largeTitle.weight(.bold))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private func currentWeather(_ hour: WeatherHour, sky: WeatherSky, tint: Color) -> some View {
+        HStack(spacing: 8) {
+            PhoneBadge(
+                icon: PhoneGlyph.weather(hour.condition, sky: sky), tint: tint, size: 48,
+                background: .black.opacity(0.24)
+            )
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(WeatherDisplay.degrees(hour.temperature))
+                    .font(.system(size: temperatureSize, weight: .medium).monospacedDigit())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.65)
+                Text("\(hour.condition.name) · 体感 \(WeatherDisplay.degrees(hour.apparentTemperature))")
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(.white.opacity(0.92))
+                    .multilineTextAlignment(.trailing)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder
@@ -207,11 +222,12 @@ struct TodayView: View {
                             title: action.title, icon: preparationIcon(action.icon), theme: theme,
                             detail: action.timing, tint: action.icon == .jacket ? theme.aqua : theme.accent
                         )
+                        .padding(.vertical, 3)
                         .phoneRow()
                         .accessibilityElement(children: .combine)
                     }
                 }
-                .phonePanel(theme)
+                .phonePanel(theme, fill: theme.search)
             }
         } else if let summary = plan.todaySummary {
             PhoneSection(title: "出门准备") {
@@ -220,7 +236,7 @@ struct TodayView: View {
                     .foregroundStyle(theme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .phoneRow()
-                    .phonePanel(theme)
+                    .phonePanel(theme, fill: theme.search)
             }
         }
     }
@@ -242,7 +258,7 @@ struct TodayView: View {
                     .tint(.white)
             } else if store.city == nil {
                 Text("选择预报地点").font(.title2.weight(.bold))
-                Text("查看当地穿衣建议，把提醒排到 Apple Watch。")
+                Text("查看当地穿衣建议，并在 Apple Watch 上提前收到天气提醒。")
                     .font(.subheadline)
                     .foregroundStyle(.white.opacity(0.92))
                 Button("选择地点") { sheet = .cities }
@@ -288,59 +304,6 @@ struct TodayView: View {
                 }
             }
             .scrollIndicators(.hidden)
-        }
-    }
-
-    private func wristReminders(_ reminders: [WeatherReminder], zone: TimeZone, now: Date) -> some View {
-        PhoneSection(title: "腕上提醒") {
-            HStack(spacing: 5) {
-                PhoneGlyph(name: store.watchStatus.symbol == "applewatch" ? "device-watch" : store.watchStatus.symbol, size: 15)
-                Text(store.watchStatus.message)
-            }
-            .font(.footnote)
-            .foregroundStyle(theme.secondary)
-
-            if reminders.isEmpty {
-                if store.city != nil {
-                    Text(store.preferences.hasReminders ? "暂无待安排的提醒" : "提醒已关闭")
-                        .font(.footnote)
-                        .foregroundStyle(theme.secondary)
-                }
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(Array(reminders.enumerated()), id: \.element.id) { index, reminder in
-                        if index > 0 { Divider().overlay(theme.border) }
-                        HStack(alignment: .top, spacing: 6) {
-                            PhoneRowLabel(
-                                title: reminder.kind == .morning ? reminder.title : reminder.compactAction ?? reminder.title,
-                                icon: reminderIcon(reminder), theme: theme,
-                                detail: reminder.conciseBody,
-                                tint: reminder.kind == .morning || reminder.kind == .sun ? theme.warm : theme.accent
-                            )
-                            Spacer(minLength: 0)
-                            Text(WeatherDisplay.upcoming(reminder.triggerAt, in: zone, now: now))
-                                .font(.caption2.weight(.semibold).monospacedDigit())
-                                .multilineTextAlignment(.trailing)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 4)
-                                .background(theme.selection, in: RoundedRectangle(cornerRadius: 6))
-                        }
-                        .phoneRow()
-                        .accessibilityElement(children: .combine)
-                    }
-                }
-                .phonePanel(theme)
-            }
-        }
-    }
-
-    private func reminderIcon(_ reminder: WeatherReminder) -> String {
-        if reminder.watchCard?.style == .snow { return "snowflake" }
-        switch reminder.kind {
-        case .morning: return "sunrise"
-        case .layer: return "wind"
-        case .rain: return "cloud-rain"
-        case .sun: return "sun"
         }
     }
 
