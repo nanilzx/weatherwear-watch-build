@@ -38,9 +38,9 @@ GitHub Actions 的 `weatherwear-watchbridge-ipa` 产物提供该 IPA。在 Mac �
 
 ## 预报更新
 
-计划在一次有效预报内滚动安排，最长覆盖预报获取后 36 小时。选定地点后，iPhone App 在前台每 10 分钟自动请求一次预报。下拉刷新、切换地点和变更天气来源时会立即请求。使用当前位置时，打开 iPhone App 或下拉刷新会重新定位。能反查市区时，地点显示为「深圳 · 光明区」等格式。拒绝定位后可继续用上次手动选的地点，也可在地点列表里重新选择。定位暂时失败时，App 会显示提示并保留仍有效的上次预报。
+计划在一次有效预报内滚动安排，最长覆盖预报获取后 36 小时。选定地点后，iPhone App 在前台每 5 分钟自动请求一次预报。下拉刷新、切换地点和变更天气来源时会立即请求。使用当前位置时，打开 iPhone App 或下拉刷新会重新定位。能反查市区时，地点显示为「深圳 · 光明区」等格式。拒绝定位后可继续用上次手动选的地点，也可在地点列表里重新选择。定位暂时失败时，App 会显示提示并保留仍有效的上次预报。
 
-定时刷新使用手动地点，或在定位权限有效时使用最近一次确定的位置。启用提醒时，App 按 10 分钟间隔申请后台刷新，实际执行时机由 iOS 决定。地点变化后，iPhone 提交新计划，手表收到后撤下旧地点的待发提醒并按新预报排程。同步取决于配对设备何时收到数据。 [Apple 后台刷新](https://developer.apple.com/documentation/backgroundtasks/bgtaskrequest/earliestbegindate) · [Apple Watch Connectivity](https://developer.apple.com/documentation/watchconnectivity/transferring-data-with-watch-connectivity)
+定时刷新使用手动地点，或在定位权限有效时使用最近一次确定的位置。启用提醒时，App 按 5 分钟间隔申请后台刷新，实际执行时机由 iOS 决定。地点变化后，iPhone 提交新计划，手表收到后撤下旧地点的待发提醒并按新预报排程。同步取决于配对设备何时收到数据。 [Apple 后台刷新](https://developer.apple.com/documentation/backgroundtasks/bgtaskrequest/earliestbegindate) · [Apple Watch Connectivity](https://developer.apple.com/documentation/watchconnectivity/transferring-data-with-watch-connectivity)
 
 ## 验证
 

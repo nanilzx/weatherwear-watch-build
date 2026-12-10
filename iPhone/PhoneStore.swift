@@ -8,7 +8,7 @@ final class PhoneStore: ObservableObject {
         (Bundle.main.object(forInfoDictionaryKey: "BGTaskSchedulerPermittedIdentifiers") as? [String])?
             .first { $0.hasSuffix(".forecast-refresh") }
         ?? (Bundle.main.bundleIdentifier ?? "org.example.weatherwear") + ".forecast-refresh"
-    private static let forecastRefreshInterval: TimeInterval = 10 * 60
+    private static let forecastRefreshInterval: TimeInterval = 5 * 60
 
     @Published private(set) var location: ForecastLocation
     @Published private(set) var plan: ReminderPlan
