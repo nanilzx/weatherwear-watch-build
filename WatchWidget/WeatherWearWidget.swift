@@ -61,7 +61,7 @@ struct WeatherWearWidget: Widget {
         StaticConfiguration(kind: WatchWidgetSnapshot.kind, provider: WristOutfitProvider()) { entry in
             WristOutfitWidgetView(card: entry.card)
         }
-        .configurationDisplayName("看天穿衣")
+        .configurationDisplayName("带件衣")
         .description("查看当地天气和穿衣建议。")
         .supportedFamilies([.accessoryRectangular])
     }

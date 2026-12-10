@@ -20,7 +20,7 @@ struct ReminderSettingsView: View {
                             title: store.watchStatus.message,
                             icon: store.watchStatus.symbol == "applewatch" ? "device-watch" : store.watchStatus.symbol,
                             theme: theme,
-                            detail: "在手表上打开「看天穿衣」并允许通知，即可查看排程或发送测试提醒。",
+                            detail: "在手表上打开「带件衣」并允许通知，即可查看排程或发送测试提醒。",
                             tint: theme.aqua
                         )
                         .phoneRow()

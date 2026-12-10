@@ -36,7 +36,7 @@ private struct PreviewBoard: View {
                 Text("Apple Watch · 矩形小组件")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(muted)
-                Text("看天穿衣")
+                Text("带件衣")
                     .font(.system(size: 52, weight: .black))
                     .foregroundStyle(ink)
             }

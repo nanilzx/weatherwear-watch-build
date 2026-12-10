@@ -11,7 +11,7 @@ final class PhoneConnection: NSObject, WCSessionDelegate {
             switch self {
             case .connecting: "正在连接 Apple Watch"
             case .unpaired: "等待配对 Apple Watch"
-            case .needsWatchApp: "请在手表上安装「看天穿衣」"
+            case .needsWatchApp: "请在手表上安装「带件衣」"
             case .ready: "手表已连接"
             case .submitted: "计划已提交给手表同步"
             case .retry: "暂时未能同步，稍后会重试"

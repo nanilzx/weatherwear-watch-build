@@ -49,7 +49,7 @@ struct TodayView: View {
     private var header: some View {
         let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 9))
         return layout {
-            Text("看天穿衣")
+            Text("带件衣")
                 .font(.title.weight(.bold))
                 .layoutPriority(1)
                 .accessibilityAddTraits(.isHeader)
