@@ -18,7 +18,7 @@ struct WatchTodayView: View {
                     .padding(.horizontal, 3)
                 }
             }
-            .navigationTitle("添衣")
+            .navigationTitle("看天穿衣")
         }
     }
 }
@@ -124,7 +124,7 @@ struct WatchTodayContent: View {
                 if status.access == .undetermined {
                     controlButton("开启手表通知", tint: buttonTint, action: enableNotifications)
                 } else {
-                    Text("请到手表的通知设置允许「添衣」提醒。")
+                    Text("请到手表的通知设置允许「看天穿衣」提醒。")
                         .font(.caption2)
                         .foregroundStyle(.white.opacity(0.92))
                 }

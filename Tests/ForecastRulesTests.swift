@@ -12,7 +12,7 @@ final class ForecastRulesTests: XCTestCase {
         XCTAssertTrue(change.body.contains("防风"))
         let card = try XCTUnwrap(change.watchCard)
         XCTAssertEqual(card.style, .wind)
-        XCTAssertEqual(card.heading, "添衣")
+        XCTAssertEqual(card.heading, "加衣")
         XCTAssertEqual(card.title, "防风外套")
         XCTAssertEqual(card.detail, "14:00 起风变大")
         XCTAssertEqual(card.secondaryDetail, "体感 23°C")

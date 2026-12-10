@@ -49,8 +49,9 @@ struct TodayView: View {
     private var header: some View {
         let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 9))
         return layout {
-            Text("添衣")
+            Text("看天穿衣")
                 .font(.title.weight(.bold))
+                .layoutPriority(1)
                 .accessibilityAddTraits(.isHeader)
             HStack(spacing: 8) {
                 Spacer(minLength: 0)

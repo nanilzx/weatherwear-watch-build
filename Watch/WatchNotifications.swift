@@ -63,7 +63,7 @@ final class WatchNotifications {
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 5, repeats: false)
         let card = WatchNotificationCard.testMorning
         let lines = [card.title, card.detail] + card.actions.map { "\($0.title) · \($0.timing)" }
-        let preview = content(title: "添衣通知测试", body: lines.joined(separator: "\n"), card: card)
+        let preview = content(title: "看天穿衣通知测试", body: lines.joined(separator: "\n"), card: card)
         let request = UNNotificationRequest(
             identifier: "weatherWear.test", content: preview, trigger: trigger
         )

@@ -52,7 +52,7 @@ private struct PreviewBoard<Content: View>: View {
             VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 6) {
                     PreviewAppIcon()
-                    Text("添衣 / Apple Watch")
+                    Text("看天穿衣 / Apple Watch")
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(.white.opacity(0.76))
                 }
@@ -252,7 +252,7 @@ private struct WatchFrame<Content: View>: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 5) {
                 PreviewAppIcon()
-                Text("添衣").font(.system(size: 12, weight: .semibold))
+                Text("看天穿衣").font(.system(size: 12, weight: .semibold))
                 Spacer()
                 Text(time)
                     .font(.system(size: 11).monospacedDigit())
