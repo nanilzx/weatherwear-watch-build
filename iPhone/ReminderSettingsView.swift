@@ -217,15 +217,19 @@ struct QWeatherSettingsView: View {
     private var credentials: some View {
         VStack(spacing: 0) {
             credentialRow("专属 API Host", icon: "server") {
-                TextField("输入控制台提供的 Host", text: $host)
-                    .accessibilityLabel("专属 API Host")
+                TextField(
+                    "专属 API Host", text: $host,
+                    prompt: Text("输入控制台提供的 Host").foregroundColor(theme.secondary)
+                )
                     .textContentType(.URL)
                     .keyboardType(.URL)
             }
             Divider().overlay(theme.border)
             credentialRow("API Key", icon: "key") {
-                SecureField("输入 API Key", text: $key)
-                    .accessibilityLabel("API Key")
+                SecureField(
+                    "API Key", text: $key,
+                    prompt: Text("输入 API Key").foregroundColor(theme.secondary)
+                )
             }
         }
         .phonePanel(theme)

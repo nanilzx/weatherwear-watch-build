@@ -47,7 +47,10 @@ struct CityPickerView: View {
         HStack(spacing: 9) {
             PhoneGlyph(name: "search")
                 .foregroundStyle(theme.secondary)
-            TextField("搜索城市或区", text: $query)
+            TextField(
+                "搜索城市或区", text: $query,
+                prompt: Text("搜索城市或区").foregroundColor(theme.secondary)
+            )
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.search)

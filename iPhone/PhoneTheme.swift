@@ -107,6 +107,7 @@ struct PhoneSection<Content: View>: View {
                 .accessibilityAddTraits(.isHeader)
             content
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
