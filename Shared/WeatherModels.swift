@@ -229,6 +229,20 @@ struct OutfitSnapshot: Codable, Equatable, Identifiable, Sendable {
     let outfit: OutfitAdvice
 
     var id: Date { hour.date }
+
+    // Rolling forecasts may start at the next hour. Only the display may look ahead.
+    static func forDisplay(in outlook: [Self], at date: Date, validUntil: Date?) -> Self? {
+        guard let validUntil, date < validUntil else { return nil }
+        if let current = outlook.last(where: { $0.hour.date <= date && date.timeIntervalSince($0.hour.date) < 3600 }) {
+            return current
+        }
+        return outlook.first { $0.hour.date > date && $0.hour.date < validUntil }
+    }
+
+    func forecastLabel(at date: Date, in zone: TimeZone) -> String? {
+        guard hour.date > date else { return nil }
+        return "\(WeatherDisplay.upcoming(hour.date, in: zone, now: date)) 预报"
+    }
 }
 
 enum ReminderKind: String, Codable, Equatable, Sendable {
@@ -315,8 +329,12 @@ struct ReminderPlan: Codable, Equatable, Sendable {
     var current: OutfitSnapshot? { snapshot(at: generatedAt) }
 
     func snapshot(at date: Date) -> OutfitSnapshot? {
-        guard let validUntil, date < validUntil else { return nil }
-        return outlook.last { $0.hour.date <= date && date.timeIntervalSince($0.hour.date) < 3600 }
+        guard let sample = displaySnapshot(at: date), sample.hour.date <= date else { return nil }
+        return sample
+    }
+
+    func displaySnapshot(at date: Date) -> OutfitSnapshot? {
+        OutfitSnapshot.forDisplay(in: outlook, at: date, validUntil: validUntil)
     }
 
     func pending(at now: Date, handledIDs: Set<String> = []) -> [WeatherReminder] {

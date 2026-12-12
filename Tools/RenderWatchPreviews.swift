@@ -123,7 +123,7 @@ private struct WidgetPreview: View {
             }
             HStack(spacing: 10) {
                 smallSample("缺区名", card: examples.noPlace)
-                smallSample("等待下一小时", card: examples.forecastGap)
+                smallSample("下一小时预报", card: examples.forecastGap)
                 smallSample("矩形表盘 · 系统着色", card: examples.current, stack: false)
             }
         }
@@ -239,6 +239,8 @@ private struct HomePreview: View {
                 sample("通知未开启", plan: examples.homeDay, now: examples.homeDayTime, status: .init())
             }
             HStack(alignment: .top, spacing: 14) {
+                sample("下一小时预报", plan: examples.homeGap, now: examples.homeDayTime,
+                       status: .init(access: .allowed))
                 sample("等待同步", plan: .empty(cityName: nil, at: examples.homeDayTime),
                        now: examples.homeDayTime, status: .init(access: .allowed))
                 sample("预报已过期", plan: examples.homeDay, now: examples.expiry,
@@ -294,6 +296,7 @@ private struct PreviewExamples {
     let twoActionsMorning: WatchNotificationCard
     let threeActionsMorning: WatchNotificationCard
     let homeDay: ReminderPlan
+    let homeGap: ReminderPlan
     let homeNight: ReminderPlan
     let homeDayTime = Self.date(12, 56)
     let homeNightTime = Self.date(20, 48)
@@ -348,7 +351,9 @@ private struct PreviewExamples {
             cityName: "深圳 · 南山区粤海街道科技园社区", usesQWeather: true
         )
         noPlace = Self.weatherCard(hour: 12, temperature: 22, apparent: 22, code: 0, cityName: nil)
-        forecastGap = Self.weatherCard(hour: 12, temperature: 22, apparent: 22, code: 0, hasCurrentHour: false)
+        let gap = Self.weatherPlan(hour: 12, temperature: 22, apparent: 23, code: 0, hasCurrentHour: false)
+        homeGap = gap
+        forecastGap = WatchWidgetSnapshot(plan: gap, scheduled: []).card(at: shownAt)
         unsynced = WatchWidgetSnapshot.unsynced.card(at: shownAt)
         expired = snapshot.card(at: expiry)
     }

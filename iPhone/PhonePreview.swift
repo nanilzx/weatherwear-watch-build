@@ -3,6 +3,7 @@ import SwiftUI
 
 enum PhonePreview: String {
     case today, night, cities, settings, empty
+    case forecastGap = "forecast-gap"
     case weatherSource = "weather-source"
 
     static var requested: Self? {
@@ -20,7 +21,8 @@ enum PhonePreview: String {
               let city = ForecastLocation.presets(matching: "光明区").first else { return nil }
         let night = self == .night
         let start = night ? 20 : 12
-        let hours = (start...(start + 16)).map { hour in
+        let firstHour = self == .forecastGap ? start + 1 : start
+        let hours = (firstHour...(start + 16)).map { hour in
             let windy = !night && (14...15).contains(hour)
             let rainy = !night && ((16...17).contains(hour) || hour == 21)
             let temperature: Double = night ? (hour < 23 ? 15 : 14) : (rainy ? 20 : windy ? 21 : 22)
@@ -57,7 +59,7 @@ struct PhonePreviewView: View {
     var body: some View {
         Group {
             switch preview {
-            case .today, .night, .empty:
+            case .today, .night, .empty, .forecastGap:
                 TodayView(store: store, previewTime: preview.now)
             case .cities:
                 CityPickerView(store: store)

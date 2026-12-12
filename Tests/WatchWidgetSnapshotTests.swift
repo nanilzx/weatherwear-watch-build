@@ -182,15 +182,19 @@ final class WatchWidgetSnapshotTests: XCTestCase {
         let snapshot = WatchWidgetSnapshot(plan: syncedPlan, scheduled: [])
         let cached = try JSONDecoder().decode(WatchWidgetSnapshot.self, from: JSONEncoder().encode(snapshot))
         let gap = cached.card(at: now)
-        XCTAssertNil(gap.weather)
-        XCTAssertEqual(gap.sky, .unavailable)
-        XCTAssertEqual(gap.advice, "等待下一小时预报")
+        XCTAssertEqual(gap.weather, .init(temperature: 23, condition: .rain))
+        XCTAssertEqual(gap.sky, .rain)
+        XCTAssertEqual(gap.advice, "出门带伞")
+        XCTAssertEqual(gap.weatherLabel, "13:00 预报")
+        XCTAssertTrue(gap.stackAccessibilityText.contains("13:00 预报"))
+        XCTAssertFalse(gap.accessibilityText.contains("现在穿"))
 
         let current = cached.card(at: local(13))
         XCTAssertEqual(current.weather, .init(temperature: 23, condition: .rain))
         XCTAssertEqual(current.sky, .rain)
         XCTAssertEqual(current.advice, "出门带伞")
         XCTAssertEqual(current.placeName, "光明区")
+        XCTAssertEqual(current.weatherLabel, "现在穿")
         XCTAssertTrue(cached.timelineDates(startingAt: now).contains(local(13)))
 
         let expired = cached.card(at: try XCTUnwrap(plan.validUntil))
@@ -199,6 +203,30 @@ final class WatchWidgetSnapshotTests: XCTestCase {
         XCTAssertNil(expired.advice)
         XCTAssertEqual(expired.sky, .unavailable)
         XCTAssertEqual(expired.title, "预报已过期")
+    }
+
+    func testDisplayPrefersCurrentHourAndOnlyLooksAheadInsideValidityWindow() throws {
+        let plan = plan(reminders: [])
+        let zone = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
+        let current = local(12, 59)
+        XCTAssertEqual(plan.displaySnapshot(at: current)?.hour.date, local(12))
+        XCTAssertNil(plan.displaySnapshot(at: current)?.forecastLabel(at: current, in: zone))
+        let gap = local(13)
+        XCTAssertNil(plan.snapshot(at: gap))
+        XCTAssertEqual(plan.displaySnapshot(at: gap)?.hour.date, local(14))
+        XCTAssertNil(OutfitSnapshot.forDisplay(in: plan.outlook, at: gap, validUntil: local(14)))
+        XCTAssertNil(plan.displaySnapshot(at: local(15)))
+        XCTAssertNil(plan.displaySnapshot(at: local(16)))
+        XCTAssertNil(ReminderPlan.empty(cityName: nil, at: current).displaySnapshot(at: current))
+    }
+
+    func testForecastLabelUsesLocalDayAndUpdatesAtMidnight() {
+        let plan = widgetPlan(cityName: "上海", hour: 25)
+        let widget = WatchWidgetSnapshot(plan: plan, scheduled: [])
+        XCTAssertEqual(widget.card(at: local(23, 45)).forecastLabel, "明天 01:00 预报")
+        XCTAssertTrue(widget.timelineDates(startingAt: local(23, 45)).contains(local(24)))
+        XCTAssertEqual(widget.card(at: local(24)).forecastLabel, "01:00 预报")
+        XCTAssertNil(widget.card(at: local(25)).forecastLabel)
     }
 
     private func widgetPlan(

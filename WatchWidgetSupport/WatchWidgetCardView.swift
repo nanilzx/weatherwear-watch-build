@@ -66,7 +66,11 @@ struct WatchWidgetCardView: View {
 
     private func stackHeading(_ condition: String, scale: CGFloat) -> some View {
         HStack(spacing: 0) {
-            Text(condition).fixedSize()
+            if let label = card.forecastLabel {
+                Text("\(label) · \(condition)").minimumScaleFactor(0.75).layoutPriority(1)
+            } else {
+                Text(condition).fixedSize()
+            }
             if let place = card.placeName {
                 Text(" · ")
                 Text(place)
@@ -103,6 +107,7 @@ struct WatchWidgetCardView: View {
                         .font(.system(size: compact ? 9 : 10))
                         .foregroundStyle(Color.primary.opacity(0.82))
                         .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                 }
             }
             clothingTitle(size: compact ? 19 : 24)

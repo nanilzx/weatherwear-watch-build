@@ -45,8 +45,8 @@ struct WatchTodayContent: View {
             .sorted { $0.triggerAt < $1.triggerAt }
 
         VStack(alignment: .leading, spacing: 8) {
-            if let current = plan.snapshot(at: now) {
-                weatherCard(current, widget: card)
+            if let sample = plan.displaySnapshot(at: now) {
+                weatherCard(sample, widget: card)
             } else {
                 VStack(alignment: .leading, spacing: 4) {
                     statusHeading(card.title, symbol: card.symbol)
@@ -84,7 +84,7 @@ struct WatchTodayContent: View {
     private func weatherCard(_ current: OutfitSnapshot, widget: WatchWidgetCard) -> some View {
         let palette = WatchCardPalette(sky: widget.sky)
         let condition = current.hour.condition.name
-        let heading = widget.placeName.map { "\(condition) · \($0)" } ?? condition
+        let heading = [widget.forecastLabel, condition, widget.placeName].compactMap { $0 }.joined(separator: " · ")
         let clothing = current.outfit.precipitation == .none
             ? widget.advice ?? current.outfit.clothing
             : current.outfit.clothing

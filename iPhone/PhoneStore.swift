@@ -294,7 +294,7 @@ final class PhoneStore: ObservableObject {
             return updated
         }
         let today = WeatherDisplay.calendar(in: zone).startOfDay(for: updated.fetchedAt)
-        let earlier = forecast.hours.filter { $0.date >= today && $0.date < first.date && $0.date < updated.fetchedAt }
+        let earlier = forecast.hours.filter { $0.date >= today && $0.date < first.date && $0.date <= updated.fetchedAt }
         guard !earlier.isEmpty else { return updated }
         return WeatherForecast(
             city: updated.city, timeZoneIdentifier: updated.timeZoneIdentifier, fetchedAt: updated.fetchedAt,

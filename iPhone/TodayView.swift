@@ -92,8 +92,8 @@ struct TodayView: View {
     private func forecastContents(at now: Date) -> some View {
         let plan = store.plan
         let zone = plan.timeZoneIdentifier.flatMap { TimeZone(identifier: $0) } ?? .current
-        if let current = plan.snapshot(at: now) {
-            currentCard(current, zone: zone)
+        if let sample = plan.displaySnapshot(at: now) {
+            forecastCard(sample, at: now, zone: zone)
         } else {
             emptyCard
         }
@@ -120,7 +120,7 @@ struct TodayView: View {
                }) {
                 preparation(plan)
             }
-            let future = Array(plan.outlook.filter { $0.hour.date > now }.prefix(10))
+            let future = Array(plan.outlook.filter { $0.hour.date > now && $0.hour.date < validUntil }.prefix(10))
             if !future.isEmpty { hourly(future, zone: zone) }
         }
     }
@@ -166,12 +166,12 @@ struct TodayView: View {
         }
     }
 
-    private func currentCard(_ current: OutfitSnapshot, zone: TimeZone) -> some View {
-        let hour = current.hour
+    private func forecastCard(_ sample: OutfitSnapshot, at now: Date, zone: TimeZone) -> some View {
+        let hour = sample.hour
         let sky = WeatherSky(condition: hour.condition, localHour: WeatherDisplay.calendar(in: zone).component(.hour, from: hour.date))
         let palette = WatchCardPalette(sky: sky)
-        let outfit = current.outfit.layer == .shortSleeves ? "短袖出门" : current.outfit.clothing
-        let guidance = outfitHeadline(outfit)
+        let outfit = sample.outfit.layer == .shortSleeves ? "短袖出门" : sample.outfit.clothing
+        let guidance = outfitHeadline(outfit, heading: sample.forecastLabel(at: now, in: zone) ?? "现在怎么穿")
         let weather = currentWeather(hour, sky: sky, tint: palette.iconTint)
 
         return VStack(alignment: .leading, spacing: 12) {
@@ -187,8 +187,8 @@ struct TodayView: View {
                 }
             }
 
-            if !current.outfit.accessories.isEmpty {
-                Text(current.outfit.accessories.joined(separator: " · "))
+            if !sample.outfit.accessories.isEmpty {
+                Text(sample.outfit.accessories.joined(separator: " · "))
                     .font(.footnote.weight(.semibold))
             }
 
@@ -205,9 +205,9 @@ struct TodayView: View {
         .accessibilityElement(children: .contain)
     }
 
-    private func outfitHeadline(_ outfit: String) -> some View {
+    private func outfitHeadline(_ outfit: String, heading: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("现在怎么穿")
+            Text(heading)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.white.opacity(0.92))
             Text(outfit)
