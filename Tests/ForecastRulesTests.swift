@@ -220,11 +220,33 @@ final class ForecastRulesTests: XCTestCase {
         XCTAssertTrue(night.reminders.isEmpty)
     }
 
+    func testSnowUsesDistinctWeatherAlertAndPreparationIcons() throws {
+        for windy in [false, true] {
+            let forecast = makeForecast(windyHours: windy ? 14...16 : nil, snowHours: 14...15)
+            let plan = ReminderPlanner.plan(for: forecast, preferences: .init(), now: local(6))
+            let morning = try XCTUnwrap(plan.reminders.first { $0.kind == .morning })
+            XCTAssertEqual(morning.symbol, "sunrise")
+            XCTAssertTrue(morning.watchCard?.actions.contains { $0.icon == .boots } == true)
+            let alert = try XCTUnwrap(plan.reminders.first { $0.changeAt == local(14) })
+            XCTAssertEqual(alert.symbol, "snowflake")
+            XCTAssertEqual(alert.watchCard?.style, windy ? .wind : .snow)
+            if windy { XCTAssertEqual(alert.watchCard?.actions.first?.icon, .boots) }
+
+            let sample = try XCTUnwrap(plan.snapshot(at: local(14)))
+            let card = WatchWidgetSnapshot(plan: plan, scheduled: []).card(at: local(14))
+            XCTAssertEqual(card.stackSymbol, "cloud.snow")
+            XCTAssertEqual(card.sky.symbol(for: sample.hour.condition, windproof: sample.outfit.windproof), "cloud.snow")
+        }
+        XCTAssertEqual(WeatherSky.day.symbol(for: .clear, windproof: true), "wind")
+        XCTAssertEqual(WeatherSky.rain.symbol(for: .rain, windproof: true), "cloud.rain")
+    }
+
     func testThunderAfterRainIsNotSilencedByTheEarlierShower() throws {
         let forecast = makeForecast(rainHours: 12...16, stormHours: 14...15)
         let plan = ReminderPlanner.plan(for: forecast, preferences: .init(), now: local(10))
         XCTAssertEqual(plan.reminders.compactMap { $0.watchCard?.style }, [.rain, .storm])
         let rain = try XCTUnwrap(plan.reminders.first)
+        XCTAssertEqual(rain.symbol, "cloud.rain")
         let pending = plan.pending(at: local(13), handledIDs: Set(rain.actionIDs))
         XCTAssertEqual(pending.first?.watchCard?.title, "注意雷雨")
         XCTAssertEqual(pending.first?.triggerAt, local(14).addingTimeInterval(-1800))
@@ -298,17 +320,20 @@ final class ForecastRulesTests: XCTestCase {
         windyHours: ClosedRange<Int>? = nil,
         coldHours: ClosedRange<Int>? = nil,
         rainHours: ClosedRange<Int>? = nil,
-        stormHours: ClosedRange<Int>? = nil
+        stormHours: ClosedRange<Int>? = nil,
+        snowHours: ClosedRange<Int>? = nil
     ) -> WeatherForecast {
         let hours = (6...23).map { hour in
             let windy = windyHours?.contains(hour) == true
             let cold = coldHours?.contains(hour) == true
             let rainy = rainHours?.contains(hour) == true
+            let snowy = snowHours?.contains(hour) == true
+            let code = snowy ? 71 : stormHours?.contains(hour) == true ? 95 : rainy ? 80 : 2
             return WeatherHour(
                 date: local(hour), temperature: cold ? 11 : 23, apparentTemperature: cold ? 10 : 23,
                 windSpeed: windy ? 31 : 8, windGust: windy ? 46 : 12,
                 rainChance: rainy ? 80 : 10, rainAmount: rainy ? 0.8 : 0,
-                uvIndex: 2, conditionCode: stormHours?.contains(hour) == true ? 95 : rainy ? 80 : 2
+                uvIndex: 2, conditionCode: code
             )
         }
         return WeatherForecast(city: city, timeZoneIdentifier: "Asia/Shanghai", fetchedAt: local(6), hours: hours)

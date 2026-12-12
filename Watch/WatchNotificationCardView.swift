@@ -48,6 +48,11 @@ struct WatchNotificationCardView: View {
                     .font(.system(size: labelSize * textScale, weight: .medium))
                     .foregroundStyle(.white.opacity(0.92))
                     .frame(maxWidth: .infinity, alignment: .leading)
+                if card.style != .snow, let snow = card.snowAlertSymbol {
+                    WatchCardIcon(tint: WatchCardPalette.snow.iconTint, size: 19) {
+                        Image(systemName: snow)
+                    }
+                }
                 WatchCardIcon(tint: palette.iconTint, size: 19) {
                     Image(systemName: symbol)
                 }

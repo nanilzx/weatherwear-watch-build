@@ -23,6 +23,14 @@ struct WatchNotificationCard: Codable, Equatable, Sendable {
     let actions: [Action]
     var qWeatherAttributions: [String]? = nil
 
+    var snowAlertSymbol: String? {
+        // In a combined alert the primary style may be wind or cold.
+        guard style != .morning, style == .snow || actions.contains(where: { $0.icon == .boots }) else {
+            return nil
+        }
+        return "snowflake"
+    }
+
     static let testMorning = Self(
         style: .morning,
         heading: "测试示例",

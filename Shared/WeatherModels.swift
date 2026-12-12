@@ -97,8 +97,10 @@ enum WeatherSky: Equatable, Sendable {
         }
     }
 
-    func symbol(for condition: WeatherCondition) -> String {
+    func symbol(for condition: WeatherCondition, windproof: Bool = false) -> String {
         switch (self, condition) {
+        case (_, .snow), (_, .rain), (_, .storm): condition.symbol
+        case _ where windproof: "wind"
         case (.dusk, .clear): "sunset"
         case (.night, .clear): "moon.stars"
         case (.night, .partlyCloudy): "cloud.moon"
@@ -253,6 +255,8 @@ struct WeatherReminder: Codable, Equatable, Identifiable, Sendable {
     var compactAction: String? = nil
     var watchCard: WatchNotificationCard? = nil
     var changeAt: Date? = nil
+
+    var symbol: String { watchCard?.snowAlertSymbol ?? kind.symbol }
 
     // The same shower can move by an hour or two when the forecast is revised.
     // Only precipitation actions have an onset suffix. Daily actions use their exact ID.

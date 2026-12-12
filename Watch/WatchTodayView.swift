@@ -175,7 +175,15 @@ struct WatchTodayContent: View {
                     .padding(.vertical, 2)
                     .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 4))
             }
-            Text(reminder.compactAction ?? reminder.title).font(.footnote.weight(.semibold))
+            HStack(spacing: 4) {
+                if let symbol = reminder.watchCard?.snowAlertSymbol {
+                    Image(systemName: symbol)
+                        .foregroundStyle(WatchCardPalette.snow.iconTint)
+                        .accessibilityHidden(true)
+                }
+                Text(reminder.compactAction ?? reminder.title)
+            }
+            .font(.footnote.weight(.semibold))
             Text(reminder.conciseBody)
                 .font(.caption2.monospacedDigit())
                 .foregroundStyle(.white.opacity(0.92))

@@ -48,12 +48,11 @@ struct PhoneGlyph: View {
             .accessibilityHidden(true)
     }
 
-    static func weather(_ condition: WeatherCondition, sky: WeatherSky) -> String {
-        switch sky.symbol(for: condition) {
+    static func weather(_ condition: WeatherCondition, sky: WeatherSky, windproof: Bool = false) -> String {
+        switch sky.symbol(for: condition, windproof: windproof) {
         case "sun.max": "sun"
         case "moon.stars": "moon-stars"
         case "cloud.rain": "cloud-rain"
-        case "cloud.snow": "snowflake"
         case let symbol: symbol
         }
     }

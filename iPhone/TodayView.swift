@@ -143,7 +143,7 @@ struct TodayView: View {
                     let action = reminder.compactAction ?? reminder.title
                     PhoneRowLabel(
                         title: "\(time) 提醒 · \(action)",
-                        icon: reminder.kind.symbol, theme: theme, detail: reminder.conciseBody,
+                        icon: reminder.symbol, theme: theme, detail: reminder.conciseBody,
                         tint: reminder.kind == .warm || reminder.kind == .sun ? theme.warm : theme.accent
                     )
                     .monospacedDigit()
@@ -334,8 +334,7 @@ struct TodayView: View {
                         let sky = WeatherSky(condition: hour.condition, localHour: calendar.component(.hour, from: hour.date))
                         let clock = WeatherDisplay.clock(hour.date, in: zone)
                         let degrees = WeatherDisplay.degrees(hour.temperature)
-                        let glyph = sample.outfit.windproof && hour.condition != .rain && hour.condition != .storm
-                            ? "wind" : PhoneGlyph.weather(hour.condition, sky: sky)
+                        let glyph = PhoneGlyph.weather(hour.condition, sky: sky, windproof: sample.outfit.windproof)
                         VStack(spacing: 5) {
                             Text(clock).font(.caption2.monospacedDigit()).foregroundStyle(theme.secondary)
                             PhoneGlyph(name: glyph, size: 16)
