@@ -110,7 +110,9 @@ private extension WatchNotificationCard.Style {
         case .morning: ("晨报", "sunrise", .day)
         case .wind: ("大风加衣", "wind", .wind)
         case .cold: ("降温加衣", "thermometer.low", .cold)
+        case .warm: ("升温提醒", "thermometer.high", .dusk)
         case .rain: ("降雨提醒", "cloud.rain", .rain)
+        case .storm: ("雷雨提醒", "cloud.bolt.rain", .rain)
         case .snow: ("降雪提醒", "snowflake", .snow)
         case .sun: ("防晒提醒", "sun.max", .sun)
         }

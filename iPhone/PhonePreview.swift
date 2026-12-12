@@ -22,7 +22,7 @@ enum PhonePreview: String {
         let start = night ? 20 : 12
         let hours = (start...(start + 16)).map { hour in
             let windy = !night && (14...15).contains(hour)
-            let rainy = !night && (16...17).contains(hour)
+            let rainy = !night && ((16...17).contains(hour) || hour == 21)
             let temperature: Double = night ? (hour < 23 ? 15 : 14) : (rainy ? 20 : windy ? 21 : 22)
             return WeatherHour(
                 date: Self.localDate(hour), temperature: temperature,

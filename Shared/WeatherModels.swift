@@ -230,12 +230,13 @@ struct OutfitSnapshot: Codable, Equatable, Identifiable, Sendable {
 }
 
 enum ReminderKind: String, Codable, Equatable, Sendable {
-    case morning, layer, rain, sun
+    case morning, layer, warm, rain, sun
 
     var symbol: String {
         switch self {
         case .morning: "sunrise"
         case .layer: "wind"
+        case .warm: "thermometer.high"
         case .rain: "cloud.rain"
         case .sun: "sun.max"
         }
@@ -246,11 +247,37 @@ struct WeatherReminder: Codable, Equatable, Identifiable, Sendable {
     let id: String
     let kind: ReminderKind
     let actionIDs: [String]
-    let triggerAt: Date
+    var triggerAt: Date
     let title: String
     let body: String
     var compactAction: String? = nil
     var watchCard: WatchNotificationCard? = nil
+    var changeAt: Date? = nil
+
+    // The same shower can move by an hour or two when the forecast is revised.
+    // Only precipitation actions have an onset suffix. Daily actions use their exact ID.
+    func hasUnhandledAction(in handledIDs: Set<String>) -> Bool {
+        actionIDs.contains { action in
+            if handledIDs.contains(action) { return false }
+            guard let changeAt else { return true }
+            let onset = Int(changeAt.timeIntervalSince1970)
+            let suffix = ".\(onset)"
+            guard action.hasSuffix(suffix) else { return true }
+            let key = action.dropLast(suffix.count)
+            return !handledIDs.contains("\(key).\(onset - 3600)")
+                && !handledIDs.contains("\(key).\(onset - 7200)")
+        }
+    }
+
+    // The phone can refresh late, and the Watch can receive the same plan even later.
+    func scheduled(after now: Date) -> Self? {
+        if triggerAt > now { return self }
+        let retry = now.addingTimeInterval(5)
+        guard let changeAt, retry < changeAt else { return nil }
+        var reminder = self
+        reminder.triggerAt = retry
+        return reminder
+    }
 
     var conciseBody: String {
         guard let watchCard, watchCard.style != .morning, watchCard.actions.isEmpty else { return body }
@@ -290,10 +317,13 @@ struct ReminderPlan: Codable, Equatable, Sendable {
 
     func pending(at now: Date, handledIDs: Set<String> = []) -> [WeatherReminder] {
         guard let validUntil, now < validUntil else { return [] }
-        return reminders.filter { reminder in
-            reminder.triggerAt > now && reminder.triggerAt < validUntil
-                && !reminder.actionIDs.allSatisfy(handledIDs.contains)
-        }
+        let reports = reminders.filter { $0.kind == .morning && $0.triggerAt > now && !handledIDs.contains($0.id) }
+        let covered = handledIDs.union(reports.flatMap { $0.actionIDs.dropFirst() })
+        return reminders.compactMap { reminder in
+            guard reminder.hasUnhandledAction(in: covered),
+                  let pending = reminder.scheduled(after: now), pending.triggerAt < validUntil else { return nil }
+            return pending
+        }.sorted { $0.triggerAt < $1.triggerAt }
     }
 
     static func obsoleteNotificationIDs(_ pendingIDs: [String], keeping desiredIDs: Set<String>) -> [String] {

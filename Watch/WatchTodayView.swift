@@ -31,6 +31,7 @@ struct WatchTodayContent: View {
     var testMessage: String?
     let enableNotifications: () -> Void
     let sendTestNotification: () -> Void
+    @State private var showSchedule = false
 
     @ScaledMetric(relativeTo: .largeTitle) private var temperatureSize: CGFloat = 34
 
@@ -41,6 +42,7 @@ struct WatchTodayContent: View {
         let card = WatchWidgetSnapshot(plan: plan, scheduled: []).card(at: now)
         let expiry = plan.validUntil ?? .distantPast
         let pending = status.scheduled.filter { $0.triggerAt > now && $0.triggerAt < expiry }
+            .sorted { $0.triggerAt < $1.triggerAt }
 
         VStack(alignment: .leading, spacing: 8) {
             if let current = plan.snapshot(at: now) {
@@ -131,7 +133,7 @@ struct WatchTodayContent: View {
             }
             .watchCardSurface(WatchCardPalette.unavailable.background)
         case .quiet, .allowed:
-            if let next = pending.min(by: { $0.triggerAt < $1.triggerAt }) {
+            if let next = pending.first {
                 nextReminder(next)
             } else {
                 statusHeading("暂无待发提醒", symbol: "bell")
@@ -142,21 +144,28 @@ struct WatchTodayContent: View {
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
-            if !pending.isEmpty {
-                Text("已排 \(pending.count) 条提醒")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+            if pending.count > 1 {
+                controlButton(showSchedule ? "收起提醒" : "已排 \(pending.count) 条 · 查看全部", tint: buttonTint) {
+                    showSchedule.toggle()
+                }
+                if showSchedule {
+                    ForEach(pending.dropFirst()) { reminder in
+                        nextReminder(reminder, label: "已排提醒")
+                    }
+                }
+            } else if pending.count == 1 {
+                Text("已排 1 条提醒").font(.caption2).foregroundStyle(.secondary)
             }
             controlButton("发送测试提醒", tint: reminderBackground, action: sendTestNotification)
         }
     }
 
-    private func nextReminder(_ reminder: WeatherReminder) -> some View {
+    private func nextReminder(_ reminder: WeatherReminder, label: String = "下一条提醒") -> some View {
         let zone = plan.timeZoneIdentifier.flatMap { TimeZone(identifier: $0) } ?? .current
         let time = WeatherDisplay.upcoming(reminder.triggerAt, in: zone, now: now)
         return VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text("下一条提醒")
+                Text(label)
                     .font(.caption.weight(.medium))
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text(time)

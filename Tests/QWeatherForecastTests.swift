@@ -116,6 +116,21 @@ final class QWeatherForecastTests: XCTestCase {
         XCTAssertEqual(rain.watchCard?.qWeatherAttributions, forecast.attributions)
     }
 
+    func testRollingForecastStartingWithRainStillWarnsWhenNoCurrentHourIsAvailable() throws {
+        let city = try XCTUnwrap(ForecastLocation.presets(matching: "光明区").first)
+        let now = utc("2026-06-05T03:45:00Z")
+        let rows = [
+            sample(at: "2026-06-05T12:00+08:00", code: "305"),
+            sample(at: "2026-06-05T13:00+08:00", code: "305")
+        ]
+        let forecast = try QWeatherClient.decodeForecast(payload(rows), city: city, fetchedAt: now)
+        let plan = ReminderPlanner.plan(for: forecast, preferences: .init(), now: now)
+        XCTAssertEqual(plan.reminders.map(\.kind), [.rain])
+        XCTAssertEqual(plan.reminders.first?.watchCard?.detail, "12:00 前后可能下雨")
+        XCTAssertNil(plan.todaySummary)
+        XCTAssertTrue(plan.pending(at: utc("2026-06-05T04:00:00Z")).isEmpty)
+    }
+
     private func utc(_ text: String) -> Date { ISO8601DateFormatter().date(from: text)! }
 
     private func payload(_ rows: [[String: Any]]) throws -> Data {

@@ -10,6 +10,24 @@ struct RenderWatchPreviews {
         _ = NSApplication.shared
         let output = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         let examples = try PreviewExamples()
+        let day = PreviewExamples.changeDay()
+        let alerts = day.pending(at: day.generatedAt).filter { $0.kind != .morning }
+        guard alerts.count == 6 else { throw RenderError.missingReminder }
+        try render(
+            PreviewBoard(title: "一天的天气变化") {
+                ForEach(0..<2) { row in
+                    HStack(alignment: .top, spacing: 14) {
+                        ForEach(alerts.dropFirst(row * 3).prefix(3)) { reminder in
+                            WatchFrame(time: WeatherDisplay.clock(reminder.triggerAt, in: examples.zone)) {
+                                WatchNotificationCardView(card: reminder.watchCard)
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
+                }
+            },
+            to: output.appendingPathComponent("WeatherWear-Change-Day.png")
+        )
         try render(
             PreviewBoard(title: "手表小组件") { WidgetPreview(examples: examples) },
             to: output.appendingPathComponent("WeatherWear-Watch-Widget-Preview.png")
@@ -181,7 +199,7 @@ private struct NotificationPreview: View {
                 WatchFrame(time: "15:30") {
                     WatchNotificationCardView(
                         card: nil,
-                        fallbackTitle: "出门前带雨具",
+                        fallbackTitle: "可能下雨，记得带伞",
                         fallbackBody: "预计 16:00 起可能下雨（80%），出门带雨具。"
                     )
                 }
@@ -369,6 +387,23 @@ private struct PreviewExamples {
             throw RenderError.missingReminder
         }
         return reminder
+    }
+
+    static func changeDay() -> ReminderPlan {
+        let hours = (6...23).map { hour -> WeatherHour in
+            let wet = [9, 17, 18].contains(hour)
+            let wind = hour >= 22
+            let temperature: Double = hour < 12 ? 17 : hour == 14 ? 19 : wind ? 22 : 24
+            return WeatherHour(
+                date: date(hour), temperature: temperature, apparentTemperature: temperature,
+                windSpeed: wind ? 31 : 8, windGust: wind ? 46 : 12,
+                rainChance: wet ? 80 : 10, rainAmount: wet ? 0.8 : 0,
+                uvIndex: 3, conditionCode: hour == 18 ? 95 : wet ? 61 : 2
+            )
+        }
+        let city = WeatherCity(id: 1796236, name: "上海", region: nil, country: "中国", latitude: 31.23, longitude: 121.47)
+        let forecast = WeatherForecast(city: city, timeZoneIdentifier: "Asia/Shanghai", fetchedAt: date(6), hours: hours)
+        return ReminderPlanner.plan(for: forecast, preferences: .init(), now: date(6))
     }
 
     private static func plan(

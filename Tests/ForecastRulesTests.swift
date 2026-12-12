@@ -125,6 +125,127 @@ final class ForecastRulesTests: XCTestCase {
         XCTAssertFalse(revision.pending(at: local(8), handledIDs: Set(previous.actionIDs)).contains(replacement))
     }
 
+    func testLateRefreshAndWatchSyncStillWarnBeforeOnset() throws {
+        let forecast = makeForecast(windyHours: 14...16, rainHours: 14...15)
+        let refresh = local(14).addingTimeInterval(-20 * 60)
+        let revised = ReminderPlanner.plan(for: forecast, preferences: .init(), now: refresh)
+        let change = try XCTUnwrap(revised.reminders.first)
+        XCTAssertGreaterThan(change.triggerAt, refresh)
+        XCTAssertLessThanOrEqual(change.triggerAt, refresh.addingTimeInterval(10))
+        XCTAssertEqual(change.actionIDs.count, 2)
+        XCTAssertEqual(change.watchCard?.detail, "14:00 起风变大")
+
+        let early = ReminderPlanner.plan(for: forecast, preferences: .init(), now: local(6))
+        let arrival = local(14).addingTimeInterval(-60)
+        for plan in [early, revised] {
+            let synced = try JSONDecoder().decode(ReminderPlan.self, from: JSONEncoder().encode(plan))
+            let pending = synced.pending(at: arrival)
+            XCTAssertEqual(pending.count, 1)
+            let reminder = try XCTUnwrap(pending.first)
+            XCTAssertEqual(reminder.id, change.id)
+            XCTAssertGreaterThan(reminder.triggerAt, arrival)
+            XCTAssertLessThan(reminder.triggerAt, local(14))
+            XCTAssertTrue(synced.pending(at: arrival, handledIDs: Set(change.actionIDs)).isEmpty)
+            XCTAssertTrue(synced.pending(at: local(14)).isEmpty)
+        }
+    }
+
+    func testPastRainDoesNotHideNewRainOrTurnOngoingRainIntoANewEvent() throws {
+        let first = makeForecast(rainHours: 9...10)
+        let later = makeForecast(rainHours: 15...17)
+        let forecast = WeatherForecast(
+            city: city, timeZoneIdentifier: first.timeZoneIdentifier, fetchedAt: local(12),
+            hours: first.hours.filter { $0.date < local(12) } + later.hours.filter { $0.date >= local(12) }
+        )
+        let plan = ReminderPlanner.plan(for: forecast, preferences: .init(), now: local(12))
+        let rain = try XCTUnwrap(plan.reminders.first { $0.kind == .rain })
+        XCTAssertEqual(rain.triggerAt, local(15).addingTimeInterval(-1800))
+        let earlierPlan = ReminderPlanner.plan(for: first, preferences: .init(), now: local(6))
+        let earlierRain = try XCTUnwrap(earlierPlan.reminders.first { $0.kind == .rain })
+        let handled = Set(earlierRain.actionIDs)
+        XCTAssertEqual(plan.pending(at: local(12), handledIDs: handled), [rain])
+        let fullDay = ReminderPlanner.plan(for: forecast, preferences: .init(), now: local(6))
+        XCTAssertEqual(fullDay.reminders.filter { $0.kind == .rain }, [earlierRain, rain])
+        XCTAssertEqual(fullDay.pending(at: local(12), handledIDs: handled), [rain])
+
+        let ongoing = ReminderPlanner.plan(for: forecast, preferences: .init(), now: local(15))
+        XCTAssertTrue(ongoing.reminders.isEmpty)
+    }
+
+    func testBriefBreakAndRevisedRainTimeDoNotCreateExtraAlerts() throws {
+        let first = makeForecast(rainHours: 9...9)
+        let revised = makeForecast(rainHours: 11...12)
+        let interrupted = WeatherForecast(
+            city: city, timeZoneIdentifier: first.timeZoneIdentifier, fetchedAt: local(6),
+            hours: first.hours.filter { $0.date < local(10) } + revised.hours.filter { $0.date >= local(10) }
+        )
+        let original = ReminderPlanner.plan(for: interrupted, preferences: .init(), now: local(6))
+        let showers = original.reminders.filter { $0.kind == .rain }
+        XCTAssertEqual(showers.count, 1)
+        let handled = Set(try XCTUnwrap(showers.first).actionIDs)
+        let moved = ReminderPlanner.plan(for: revised, preferences: .init(), now: local(9))
+        XCTAssertTrue(moved.pending(at: local(9), handledIDs: handled).isEmpty)
+        XCTAssertEqual(moved.pending(at: local(9)).count, 1)
+    }
+
+    func testSharpSingleHourDropGetsAnAlertWithoutWarmReboundNoise() throws {
+        let forecast = makeForecast(coldHours: 15...15)
+        let plan = ReminderPlanner.plan(for: forecast, preferences: .init(), now: local(12))
+        XCTAssertEqual(plan.reminders.map(\.kind), [.layer])
+        XCTAssertEqual(plan.reminders.first?.triggerAt, local(15).addingTimeInterval(-1800))
+        XCTAssertEqual(plan.reminders.first?.watchCard?.style, .cold)
+    }
+
+    func testEveningRainAndMorningCommuteAreIndependentOfMorningSettings() throws {
+        var preferences = ReminderPreferences()
+        preferences.morningEnabled = false
+        let early = makeForecast(rainHours: 8...9)
+        let commute = ReminderPlanner.plan(for: early, preferences: preferences, now: local(6))
+        XCTAssertEqual(commute.reminders.map(\.kind), [.rain])
+        let morning = ReminderPlanner.plan(for: early, preferences: .init(), now: local(6))
+        let atDeparture = morning.pending(at: local(6))
+        XCTAssertEqual(atDeparture.map(\.kind), [.morning])
+        XCTAssertEqual(atDeparture.first?.watchCard?.actions.first?.title, "带伞")
+        let handled = Set(try XCTUnwrap(atDeparture.first).actionIDs)
+        XCTAssertTrue(commute.pending(at: local(8).addingTimeInterval(-600), handledIDs: handled).isEmpty)
+        XCTAssertEqual(morning.pending(at: local(8).addingTimeInterval(-600)).map(\.kind), [.rain])
+
+        preferences.morningEnabled = true
+        preferences.morningHour = 11
+        let laterMorning = ReminderPlanner.plan(for: early, preferences: preferences, now: local(6))
+        XCTAssertEqual(laterMorning.reminders.map(\.kind), [.rain, .morning])
+        let evening = ReminderPlanner.plan(for: makeForecast(rainHours: 22...23), preferences: preferences, now: local(19))
+        XCTAssertEqual(evening.reminders.map(\.triggerAt), [local(22).addingTimeInterval(-1800)])
+        let night = ReminderPlanner.plan(for: makeForecast(rainHours: 23...23), preferences: preferences, now: local(19))
+        XCTAssertTrue(night.reminders.isEmpty)
+    }
+
+    func testThunderAfterRainIsNotSilencedByTheEarlierShower() throws {
+        let forecast = makeForecast(rainHours: 12...16, stormHours: 14...15)
+        let plan = ReminderPlanner.plan(for: forecast, preferences: .init(), now: local(10))
+        XCTAssertEqual(plan.reminders.compactMap { $0.watchCard?.style }, [.rain, .storm])
+        let rain = try XCTUnwrap(plan.reminders.first)
+        let pending = plan.pending(at: local(13), handledIDs: Set(rain.actionIDs))
+        XCTAssertEqual(pending.first?.watchCard?.title, "注意雷雨")
+        XCTAssertEqual(pending.first?.triggerAt, local(14).addingTimeInterval(-1800))
+    }
+
+    func testEveningCoolingAfterAWarmAfternoonCanReturnToMorningTemperature() throws {
+        let morning = makeForecast(coldHours: 6...9)
+        let evening = makeForecast(coldHours: 17...20)
+        let forecast = WeatherForecast(
+            city: city, timeZoneIdentifier: morning.timeZoneIdentifier, fetchedAt: local(6),
+            hours: morning.hours.filter { $0.date < local(12) } + evening.hours.filter { $0.date >= local(12) }
+        )
+        let plan = ReminderPlanner.plan(for: forecast, preferences: .init(), now: local(6))
+        let warm = try XCTUnwrap(plan.reminders.first { $0.kind == .warm })
+        XCTAssertEqual(warm.triggerAt, local(10).addingTimeInterval(-1800))
+        XCTAssertEqual(warm.watchCard?.title, "可以减一层")
+        let change = try XCTUnwrap(plan.reminders.first { $0.kind == .layer })
+        XCTAssertEqual(change.triggerAt, local(17).addingTimeInterval(-1800))
+        XCTAssertEqual(plan.todayPreparation, [])
+    }
+
     func testExpiredForecastProducesNoSchedulingInstructions() {
         let forecast = makeForecast(windyHours: 14...16)
         let stale = ReminderPlanner.plan(
@@ -176,9 +297,10 @@ final class ForecastRulesTests: XCTestCase {
     private func makeForecast(
         windyHours: ClosedRange<Int>? = nil,
         coldHours: ClosedRange<Int>? = nil,
-        rainHours: ClosedRange<Int>? = nil
+        rainHours: ClosedRange<Int>? = nil,
+        stormHours: ClosedRange<Int>? = nil
     ) -> WeatherForecast {
-        let hours = (6...21).map { hour in
+        let hours = (6...23).map { hour in
             let windy = windyHours?.contains(hour) == true
             let cold = coldHours?.contains(hour) == true
             let rainy = rainHours?.contains(hour) == true
@@ -186,7 +308,7 @@ final class ForecastRulesTests: XCTestCase {
                 date: local(hour), temperature: cold ? 11 : 23, apparentTemperature: cold ? 10 : 23,
                 windSpeed: windy ? 31 : 8, windGust: windy ? 46 : 12,
                 rainChance: rainy ? 80 : 10, rainAmount: rainy ? 0.8 : 0,
-                uvIndex: 2, conditionCode: rainy ? 80 : 2
+                uvIndex: 2, conditionCode: stormHours?.contains(hour) == true ? 95 : rainy ? 80 : 2
             )
         }
         return WeatherForecast(city: city, timeZoneIdentifier: "Asia/Shanghai", fetchedAt: local(6), hours: hours)

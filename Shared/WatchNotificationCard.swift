@@ -2,7 +2,7 @@ import Foundation
 
 struct WatchNotificationCard: Codable, Equatable, Sendable {
     enum Style: String, Codable, Sendable {
-        case morning, wind, cold, rain, snow, sun
+        case morning, wind, cold, warm, rain, storm, snow, sun
     }
 
     struct Action: Codable, Equatable, Sendable {

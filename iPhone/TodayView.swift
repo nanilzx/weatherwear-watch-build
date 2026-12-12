@@ -7,6 +7,7 @@ struct TodayView: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @ScaledMetric(relativeTo: .largeTitle) private var temperatureSize: CGFloat = 44
     @State private var sheet: Screen?
+    @State private var showAllReminders = false
     #if WEATHERWEAR_PREVIEWS && targetEnvironment(simulator)
     var previewTime: Date?
     #endif
@@ -110,11 +111,58 @@ struct TodayView: View {
 
         if let validUntil = plan.validUntil, now < validUntil {
             let calendar = WeatherDisplay.calendar(in: zone)
-            if calendar.isDate(plan.generatedAt, inSameDayAs: now) {
+            if store.preferences.changesEnabled {
+                reminderSchedule(plan, now: now, zone: zone)
+            }
+            if calendar.isDate(plan.generatedAt, inSameDayAs: now),
+               !store.preferences.changesEnabled || plan.reminders.contains(where: {
+                   $0.kind == .morning && $0.triggerAt > now && calendar.isDate($0.triggerAt, inSameDayAs: now)
+               }) {
                 preparation(plan)
             }
             let future = Array(plan.outlook.filter { $0.hour.date > now }.prefix(10))
             if !future.isEmpty { hourly(future, zone: zone) }
+        }
+    }
+
+    private func reminderSchedule(_ plan: ReminderPlan, now: Date, zone: TimeZone) -> some View {
+        let changes = plan.pending(at: plan.generatedAt).filter { $0.kind != .morning && $0.triggerAt > now }
+        let visible = changes.prefix(showAllReminders ? changes.count : 3)
+        return PhoneSection(title: "天气变化提醒计划") {
+            VStack(spacing: 0) {
+                if changes.isEmpty {
+                    PhoneRowLabel(
+                        title: "暂无单独的天气变化提醒", icon: "bell", theme: theme,
+                        detail: "预报更新后会自动重新判断。"
+                    )
+                    .phoneRow()
+                }
+                ForEach(visible) { reminder in
+                    if reminder.id != changes.first?.id { Divider().overlay(theme.border) }
+                    let time = WeatherDisplay.upcoming(reminder.triggerAt, in: zone, now: now)
+                    let action = reminder.compactAction ?? reminder.title
+                    PhoneRowLabel(
+                        title: "\(time) 提醒 · \(action)",
+                        icon: reminder.kind.symbol, theme: theme, detail: reminder.conciseBody,
+                        tint: reminder.kind == .warm || reminder.kind == .sun ? theme.warm : theme.accent
+                    )
+                    .monospacedDigit()
+                    .phoneRow()
+                    .accessibilityElement(children: .combine)
+                }
+                if changes.count > 3 {
+                    Divider().overlay(theme.border)
+                    Button(showAllReminders ? "收起" : "查看全部 \(changes.count) 条") {
+                        showAllReminders.toggle()
+                    }
+                    .font(.footnote.weight(.semibold))
+                    .frame(minHeight: 44)
+                }
+            }
+            .phonePanel(theme)
+            Label(store.watchStatus.message, systemImage: store.watchStatus.symbol)
+                .font(.caption)
+                .foregroundStyle(theme.secondary)
         }
     }
 
