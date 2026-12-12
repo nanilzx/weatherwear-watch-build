@@ -57,3 +57,12 @@ enum WatchNotificationPayload {
         return try? JSONDecoder().decode(WatchNotificationCard.self, from: data)
     }
 }
+
+extension WatchNotificationCard.Action {
+    func previewTitle(afterAnotherItem: Bool) -> String {
+        #if os(macOS) || (WEATHERWEAR_PREVIEWS && targetEnvironment(simulator))
+        if afterAnotherItem && title == "带伞" { return "伞也带上吧" }
+        #endif
+        return title.previewCopy
+    }
+}

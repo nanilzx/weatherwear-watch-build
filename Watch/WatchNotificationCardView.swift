@@ -57,12 +57,12 @@ struct WatchNotificationCardView: View {
                     Image(systemName: symbol)
                 }
             }
-            Text(card.title)
+            Text(displayTitle(card))
                 .font(.system(size: headlineSize * textScale, weight: .bold))
                 .accessibilityAddTraits(.isHeader)
-            Text(card.detail)
+            Text(card.detail.previewCopy)
                 .font(.system(size: detailSize * textScale, weight: .semibold).monospacedDigit())
-            if let secondary = card.secondaryDetail {
+            if let secondary = secondaryLine(card) {
                 Text(secondary)
                     .font(.system(size: labelSize * textScale).monospacedDigit())
                     .foregroundStyle(.white.opacity(0.92))
@@ -70,8 +70,8 @@ struct WatchNotificationCardView: View {
             if !card.actions.isEmpty {
                 Rectangle().fill(.white.opacity(0.22)).frame(height: 1)
                     .padding(.vertical, 2)
-                ForEach(Array(card.actions.enumerated()), id: \.offset) { _, action in
-                    actionRow(action, tint: palette.iconTint)
+                ForEach(Array(card.actions.enumerated()), id: \.offset) { index, action in
+                    actionRow(action, tint: palette.iconTint, afterAnotherItem: index > 0 || card.style != .morning)
                 }
             }
         }
@@ -79,18 +79,56 @@ struct WatchNotificationCardView: View {
     }
 
     private func heading(for card: WatchNotificationCard, label: String) -> String {
+        #if os(macOS)
+        if card.style != .morning && !card.actions.isEmpty { return "待会儿有风又有雨" }
+        switch card.style {
+        case .morning: return card.heading ?? "早呀"
+        case .wind: return "风要大啦"
+        case .cold: return "要降温啦"
+        case .warm: return "要暖和啦"
+        case .rain: return "可能要下雨啦"
+        case .storm: return "可能有雷雨哦"
+        case .snow: return "可能要下雪啦"
+        case .sun: return "待会儿有点晒"
+        }
+        #else
         if card.style == .morning { return card.heading ?? label }
         return card.actions.isEmpty ? label : "天气变化"
+        #endif
     }
 
-    private func actionRow(_ action: WatchNotificationCard.Action, tint: Color) -> some View {
+    private func displayTitle(_ card: WatchNotificationCard) -> String {
+        #if os(macOS)
+        switch card.style {
+        case .morning: return card.title.previewCopy
+        case .wind: return card.actions.isEmpty ? "加件防风外套吧" : "带件外套哦"
+        case .cold: return card.title == "薄外套" ? "添件薄外套吧" : card.title.previewCopy
+        case .warm: return "热了就脱一件哦"
+        case .rain: return "记得带伞哦"
+        case .storm: return "尽量在室内避雨"
+        case .snow, .sun: return card.title.previewCopy
+        }
+        #else
+        return card.title
+        #endif
+    }
+
+    private func secondaryLine(_ card: WatchNotificationCard) -> String? {
+        #if os(macOS)
+        if card.style == .storm { return "出门注意安全呀" }
+        if card.style == .snow { return "路上慢点走哦" }
+        #endif
+        return card.secondaryDetail
+    }
+
+    private func actionRow(_ action: WatchNotificationCard.Action, tint: Color, afterAnotherItem: Bool) -> some View {
         HStack(alignment: .top, spacing: 6) {
             WatchCardIcon(tint: action.icon == .sun ? WatchCardPalette.sun.iconTint : tint, size: 19) {
                 actionIcon(action.icon)
             }
             VStack(alignment: .leading, spacing: 1) {
-                Text(action.title).font(.system(size: detailSize * textScale, weight: .semibold))
-                Text(action.timing)
+                Text(action.previewTitle(afterAnotherItem: afterAnotherItem)).font(.system(size: detailSize * textScale, weight: .semibold))
+                Text(action.timing.previewCopy)
                     .font(.system(size: labelSize * textScale).monospacedDigit())
                     .foregroundStyle(.white.opacity(0.92))
             }

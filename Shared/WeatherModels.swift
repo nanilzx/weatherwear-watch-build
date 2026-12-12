@@ -386,3 +386,38 @@ enum WeatherDisplay {
         return formatter.string(from: date)
     }
 }
+
+// Only the simulator preview target and the macOS SwiftUI renderer use this copy.
+// Keep fixture dates, temperatures, probabilities and reminder decisions unchanged.
+extension String {
+    var previewCopy: String {
+        #if os(macOS) || (WEATHERWEAR_PREVIEWS && targetEnvironment(simulator))
+        switch self {
+        case "短袖出门": return "穿短袖就好啦"
+        case "薄长袖": return "薄长袖刚刚好呀"
+        case "薄外套": return "套件薄外套吧"
+        case "带防风外套": return "带件外套哦"
+        case "加防风外套": return "加件防风衣哦"
+        case "换薄长袖": return "换件薄长袖吧"
+        case "带伞": return "带伞哦"
+        case "出门带伞": return "带伞哦"
+        case "穿防水鞋": return "换双防水鞋吧"
+        case "做好防晒": return "记得防晒呀"
+        case "天气变化提醒计划": return "待会儿提醒你"
+        case "暂无单独的天气变化提醒": return "暂时没有小提醒啦"
+        case "出门准备": return "出门别忘了哦"
+        case "接下来几小时": return "接下来的天气"
+        case "下一条提醒": return "下次提醒你"
+        case "暂无待发提醒": return "暂时没有小提醒啦"
+        default:
+            return replacingOccurrences(of: "起风变大", with: "风会大起来")
+                .replacingOccurrences(of: "起风大", with: "风会大起来")
+                .replacingOccurrences(of: "体感转凉", with: "开始转凉")
+                .replacingOccurrences(of: "体感回升", with: "开始回暖")
+                .replacingOccurrences(of: "起紫外线较强", with: "紫外线增强")
+        }
+        #else
+        return self
+        #endif
+    }
+}

@@ -102,7 +102,7 @@ struct WatchTodayContent: View {
                 .font(.system(size: temperatureSize, weight: .medium).monospacedDigit())
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-            Text(clothing).font(.headline)
+            Text(clothing.previewCopy).font(.headline)
             Text("体感 \(WeatherDisplay.degrees(current.hour.apparentTemperature))")
                 .font(.caption2.monospacedDigit())
                 .foregroundStyle(.white.opacity(0.92))
@@ -136,7 +136,7 @@ struct WatchTodayContent: View {
             if let next = pending.first {
                 nextReminder(next)
             } else {
-                statusHeading("暂无待发提醒", symbol: "bell")
+                statusHeading("暂无待发提醒".previewCopy, symbol: "bell")
                     .watchCardSurface(reminderBackground)
             }
             if status.access == .quiet {
@@ -165,7 +165,7 @@ struct WatchTodayContent: View {
         let time = WeatherDisplay.upcoming(reminder.triggerAt, in: zone, now: now)
         return VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(label)
+                Text(label.previewCopy)
                     .font(.caption.weight(.medium))
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text(time)
@@ -181,10 +181,10 @@ struct WatchTodayContent: View {
                         .foregroundStyle(WatchCardPalette.snow.iconTint)
                         .accessibilityHidden(true)
                 }
-                Text(reminder.compactAction ?? reminder.title)
+                Text((reminder.compactAction ?? reminder.title).previewCopy)
             }
             .font(.footnote.weight(.semibold))
-            Text(reminder.conciseBody)
+            Text(reminder.conciseBody.previewCopy)
                 .font(.caption2.monospacedDigit())
                 .foregroundStyle(.white.opacity(0.92))
         }

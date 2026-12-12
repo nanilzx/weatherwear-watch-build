@@ -90,7 +90,7 @@ struct WatchWidgetCardView: View {
     }
 
     private func stackAdvice(_ advice: String, scale: CGFloat) -> some View {
-        Text(advice)
+        Text(advice.previewCopy)
             .font(.system(size: 13 * scale, weight: .semibold))
             .lineLimit(1)
             .minimumScaleFactor(0.75)
@@ -140,7 +140,7 @@ struct WatchWidgetCardView: View {
                     .widgetAccentable()
             }
             ViewThatFits(in: .horizontal) {
-                Text(card.detail).fixedSize()
+                Text(card.detail.previewCopy).fixedSize()
                 Text(card.narrowDetail)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)

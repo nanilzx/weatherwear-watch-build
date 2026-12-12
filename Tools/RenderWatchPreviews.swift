@@ -12,6 +12,22 @@ struct RenderWatchPreviews {
         let examples = try PreviewExamples()
         let day = PreviewExamples.changeDay()
         let alerts = day.pending(at: day.generatedAt).filter { $0.kind != .morning }
+        let overview = examples.notifications + alerts.filter { $0.watchCard?.style == .warm || $0.watchCard?.style == .storm } + [examples.combined]
+        try render(
+            PreviewBoard(title: "晨报与天气提醒") {
+                ForEach(0..<3) { row in
+                    HStack(alignment: .top, spacing: 14) {
+                        ForEach(overview.dropFirst(row * 3).prefix(3)) { reminder in
+                            WatchFrame(time: WeatherDisplay.clock(reminder.triggerAt, in: examples.zone)) {
+                                WatchNotificationCardView(card: reminder.watchCard)
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
+                }
+            },
+            to: output.appendingPathComponent("WeatherWear-Overview.png")
+        )
         guard alerts.count == 6 else { throw RenderError.missingReminder }
         try render(
             PreviewBoard(title: "一天的天气变化") {
@@ -199,8 +215,8 @@ private struct NotificationPreview: View {
                 WatchFrame(time: "15:30") {
                     WatchNotificationCardView(
                         card: nil,
-                        fallbackTitle: "可能下雨，记得带伞",
-                        fallbackBody: "预计 16:00 起可能下雨（80%），出门带雨具。"
+                        fallbackTitle: "待会儿可能要下雨啦",
+                        fallbackBody: "16:00 前后有 80% 的可能会下雨，出门记得带把伞哦。"
                     )
                 }
                 .frame(maxWidth: .infinity)
@@ -326,10 +342,10 @@ private struct PreviewExamples {
             throw RenderError.missingReminder
         }
         notifications = try [
-            Self.reminder(.morning, in: rainOnly),
+            Self.reminder(.morning, in: original),
             Self.reminder(.wind, in: original),
             Self.reminder(.cold, in: Self.plan(coldHour: 15)),
-            Self.reminder(.rain, in: Self.plan(rainHour: 20, source: .qWeather)),
+            Self.reminder(.rain, in: Self.plan(rainHour: 16, source: .qWeather)),
             Self.reminder(.snow, in: Self.plan(snowHour: 10)),
             Self.reminder(.sun, in: allActions)
         ]
@@ -422,7 +438,7 @@ private struct PreviewExamples {
             let cold = coldHour.map { ($0...($0 + 2)).contains(hour) } ?? false
             let code = hour == snowHour ? 71 : rainy ? 80 : 2
             return WeatherHour(
-                date: date(hour), temperature: temperature, apparentTemperature: windy ? 17 : cold ? 18 : temperature,
+                date: date(hour), temperature: temperature, apparentTemperature: windy ? 17 : cold ? 8 : temperature,
                 windSpeed: windy ? 31 : 8, windGust: windy ? 46 : 12,
                 rainChance: rainy ? 80 : 10, rainAmount: rainy ? 0.8 : 0,
                 uvIndex: hour == sunHour ? 7 : 3, conditionCode: code
