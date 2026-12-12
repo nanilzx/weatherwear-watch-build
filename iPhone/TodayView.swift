@@ -128,11 +128,11 @@ struct TodayView: View {
     private func reminderSchedule(_ plan: ReminderPlan, now: Date, zone: TimeZone) -> some View {
         let changes = plan.pending(at: plan.generatedAt).filter { $0.kind != .morning && $0.triggerAt > now }
         let visible = changes.prefix(showAllReminders ? changes.count : 3)
-        return PhoneSection(title: "天气变化提醒计划") {
+        return PhoneSection(title: "待会儿提醒你") {
             VStack(spacing: 0) {
                 if changes.isEmpty {
                     PhoneRowLabel(
-                        title: "暂无单独的天气变化提醒", icon: "bell", theme: theme,
+                        title: "暂时没有小提醒啦", icon: "bell", theme: theme,
                         detail: "预报更新后会自动重新判断。"
                     )
                     .phoneRow()
@@ -170,8 +170,8 @@ struct TodayView: View {
         let hour = sample.hour
         let sky = WeatherSky(condition: hour.condition, localHour: WeatherDisplay.calendar(in: zone).component(.hour, from: hour.date))
         let palette = WatchCardPalette(sky: sky)
-        let outfit = sample.outfit.layer == .shortSleeves ? "短袖出门" : sample.outfit.clothing
-        let guidance = outfitHeadline(outfit, heading: sample.forecastLabel(at: now, in: zone) ?? "现在怎么穿")
+        let greeting = WeatherDisplay.greeting(at: now, in: zone, includeOutfitQuestion: true)
+        let guidance = outfitHeadline(sample.outfit.recommendation, heading: sample.forecastLabel(at: now, in: zone) ?? greeting)
         let weather = currentWeather(hour, sky: sky, tint: palette.iconTint)
 
         return VStack(alignment: .leading, spacing: 12) {
@@ -187,8 +187,8 @@ struct TodayView: View {
                 }
             }
 
-            if !sample.outfit.accessories.isEmpty {
-                Text(sample.outfit.accessories.joined(separator: " · "))
+            if !sample.accessories.isEmpty {
+                Text(sample.accessories.joined(separator: " · "))
                     .font(.footnote.weight(.semibold))
             }
 
@@ -263,7 +263,7 @@ struct TodayView: View {
     @ViewBuilder
     private func preparation(_ plan: ReminderPlan) -> some View {
         if let actions = plan.todayPreparation, !actions.isEmpty {
-            PhoneSection(title: "出门准备") {
+            PhoneSection(title: "出门别忘了哦") {
                 VStack(spacing: 0) {
                     ForEach(Array(actions.enumerated()), id: \.offset) { index, action in
                         if index > 0 { Divider().overlay(theme.border) }
@@ -279,7 +279,7 @@ struct TodayView: View {
                 .phonePanel(theme, fill: theme.search)
             }
         } else if let summary = plan.todaySummary {
-            PhoneSection(title: "出门准备") {
+            PhoneSection(title: "出门别忘了哦") {
                 Text(summary)
                     .font(.subheadline)
                     .foregroundStyle(theme.secondary)
@@ -303,7 +303,7 @@ struct TodayView: View {
         VStack(alignment: .leading, spacing: 10) {
             PhoneBadge(icon: "shirt", tint: Color(red: 0.73, green: 0.85, blue: 1), size: 44)
             if store.isLocating || store.isRefreshing {
-                ProgressView(store.isLocating ? "正在取得当前位置" : "正在读取预报")
+                ProgressView(store.isLocating ? "正在看看你在哪里…" : "正在帮你看看天气…")
                     .tint(.white)
             } else if store.city == nil {
                 Text("选择预报地点").font(.title2.weight(.bold))
@@ -313,8 +313,8 @@ struct TodayView: View {
                 Button("选择地点") { sheet = .cities }
                     .buttonStyle(PhonePrimaryButtonStyle(theme: theme))
             } else {
-                Text("暂无可用的小时预报").font(.title2.weight(.bold))
-                Button("刷新预报") { Task { await store.refresh(force: true) } }
+                Text("暂时没查到天气呢").font(.title2.weight(.bold))
+                Button("再看看天气") { Task { await store.refresh(force: true) } }
                     .buttonStyle(PhonePrimaryButtonStyle(theme: theme))
             }
         }
@@ -326,7 +326,7 @@ struct TodayView: View {
 
     private func hourly(_ samples: [OutfitSnapshot], zone: TimeZone) -> some View {
         let calendar = WeatherDisplay.calendar(in: zone)
-        return PhoneSection(title: "接下来几小时") {
+        return PhoneSection(title: "接下来的天气") {
             ScrollView(.horizontal) {
                 HStack(spacing: 7) {
                     ForEach(samples) { sample in

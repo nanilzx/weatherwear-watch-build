@@ -57,9 +57,18 @@ struct WatchNotificationCardView: View {
                     Image(systemName: symbol)
                 }
             }
-            Text(card.title)
-                .font(.system(size: headlineSize * textScale, weight: .bold))
-                .accessibilityAddTraits(.isHeader)
+            Group {
+                if let narrowTitle = card.narrowTitle {
+                    ViewThatFits(in: .horizontal) {
+                        Text(card.title).fixedSize(horizontal: true, vertical: false)
+                        Text(narrowTitle).font(.system(size: 21 * textScale, weight: .bold))
+                    }
+                } else {
+                    Text(card.title)
+                }
+            }
+            .font(.system(size: headlineSize * textScale, weight: .bold))
+            .accessibilityAddTraits(.isHeader)
             Text(card.detail)
                 .font(.system(size: detailSize * textScale, weight: .semibold).monospacedDigit())
             if let secondary = card.secondaryDetail {
@@ -80,7 +89,9 @@ struct WatchNotificationCardView: View {
 
     private func heading(for card: WatchNotificationCard, label: String) -> String {
         if card.style == .morning { return card.heading ?? label }
-        return card.actions.isEmpty ? label : "天气变化"
+        // Older plans use a generic heading and rely on the style for single alerts.
+        if card.actions.isEmpty { return label }
+        return card.heading ?? "天气变化"
     }
 
     private func actionRow(_ action: WatchNotificationCard.Action, tint: Color) -> some View {
@@ -113,13 +124,13 @@ private extension WatchNotificationCard.Style {
     var presentation: (label: String, symbol: String, palette: WatchCardPalette) {
         switch self {
         case .morning: ("晨报", "sunrise", .day)
-        case .wind: ("大风加衣", "wind", .wind)
-        case .cold: ("降温加衣", "thermometer.low", .cold)
-        case .warm: ("升温提醒", "thermometer.high", .dusk)
-        case .rain: ("降雨提醒", "cloud.rain", .rain)
-        case .storm: ("雷雨提醒", "cloud.bolt.rain", .rain)
-        case .snow: ("降雪提醒", "snowflake", .snow)
-        case .sun: ("防晒提醒", "sun.max", .sun)
+        case .wind: ("风要大啦", "wind", .wind)
+        case .cold: ("要降温啦", "thermometer.low", .cold)
+        case .warm: ("要暖和啦", "thermometer.high", .dusk)
+        case .rain: ("可能要下雨啦", "cloud.rain", .rain)
+        case .storm: ("可能有雷雨哦", "cloud.bolt.rain", .rain)
+        case .snow: ("可能要下雪啦", "snowflake", .snow)
+        case .sun: ("待会儿有点晒", "sun.max", .sun)
         }
     }
 }

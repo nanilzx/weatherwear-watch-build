@@ -107,8 +107,9 @@ enum ReminderPlanner {
             let covered = preferences.changesEnabled ? atDeparture.map { $0.actionID(on: dayID) } : []
             alerts.append(WeatherReminder(
                 id: id, kind: .morning, actionIDs: [id] + covered,
-                triggerAt: morning, title: "今天怎么穿", body: report.summary,
-                compactAction: "看晨报", watchCard: report.card
+                triggerAt: morning, title: "\(WeatherDisplay.greeting(at: morning, in: calendar.timeZone))，今天这样穿吧",
+                body: report.summary,
+                compactAction: "看看怎么穿", watchCard: report.card
             ))
         }
         if forecast.provider == .qWeather {
@@ -124,11 +125,11 @@ enum ReminderPlanner {
         let timing = change.timing(in: zone)
         switch change.kind {
         case .layer:
-            return .init(icon: .jacket, title: "带\(change.sample.outfit.compactClothing)", timing: timing)
+            return .init(icon: .jacket, title: change.sample.outfit.carryAction, timing: timing)
         case .rain:
             return precipitationAction(for: change.sample, timing: timing)
         case .sun:
-            return .init(icon: .sun, title: "做好防晒", timing: timing)
+            return .init(icon: .sun, title: "记得防晒呀", timing: timing)
         case .warm, .morning:
             return nil
         }
@@ -156,9 +157,9 @@ enum ReminderPlanner {
                     seen.insert(.warm)
                     let temperature = WeatherDisplay.degrees(sample.hour.apparentTemperature)
                     result.append(Change(
-                        kind: .warm, style: .warm, sample: sample, title: "暖起来了，可以减一层",
-                        message: "体感升到 \(temperature)C，热了可以换成\(sample.outfit.clothing)",
-                        action: "可以减一层", event: "体感回升"
+                        kind: .warm, style: .warm, sample: sample, title: "待会儿就暖和啦",
+                        message: "体感会升到 \(temperature)C，热了就减一件呀，可以换成\(sample.outfit.compactClothing)",
+                        action: "热了减一件呀", event: "开始回暖"
                     ))
                 }
             }
@@ -177,8 +178,8 @@ enum ReminderPlanner {
                seen.insert(.sun).inserted {
                 let uv = Int((sample.hour.uvIndex ?? 0).rounded(.down))
                 result.append(Change(
-                    kind: .sun, style: .sun, sample: sample, title: "紫外线增强，记得防晒",
-                    message: "紫外线指数升到 \(uv)，出门注意防晒", action: "做防晒", event: "起紫外线较强"
+                    kind: .sun, style: .sun, sample: sample, title: "待会儿有点晒哦",
+                    message: "紫外线指数会升到 \(uv)，出门记得防晒呀", action: "记得防晒呀", event: "紫外线增强"
                 ))
             }
         }
@@ -186,36 +187,37 @@ enum ReminderPlanner {
     }
 
     private static func layerChange(_ sample: OutfitSnapshot, windy: Bool) -> Change {
-        let reason = windy ? "风会变大" : "体感温度会下降"
-        let action: String
-        switch sample.outfit.layer {
-        case .longSleeves: action = "换薄长袖"
-        case .sweater: action = "加卫衣"
-        default: action = "加\(sample.outfit.compactClothing)"
-        }
+        let action = sample.outfit.layerAction
         let temperature = WeatherDisplay.degrees(sample.hour.apparentTemperature)
+        let reason = windy ? "风会大起来，体感 \(temperature)C" : "会转凉，体感 \(temperature)C"
         return Change(
             kind: .layer, style: windy ? .wind : .cold, sample: sample,
-            title: windy ? "风要大了，注意防风" : "要降温了，记得加衣",
-            message: "\(reason)，体感 \(temperature)C。建议\(action)",
-            action: action, event: windy ? "起风变大" : "体感转凉"
+            title: windy ? "风要大起来啦" : "待会儿要降温啦",
+            message: "\(reason)。\(action)，别着凉啦",
+            action: action, event: windy ? "风会大起来" : "开始转凉"
         )
     }
 
     private static func precipitationChange(_ sample: OutfitSnapshot) -> Change {
         if sample.outfit.precipitation == .snow {
             return Change(
-                kind: .rain, style: .snow, sample: sample, title: "可能下雪",
-                message: "可能下雪，出门穿防水鞋", action: "穿防水鞋", event: "前后可能下雪"
+                kind: .rain, style: .snow, sample: sample, title: "待会儿可能要下雪啦",
+                message: "可能会下雪，换双防水鞋吧，路上慢点走哦",
+                action: "换双防水鞋吧", event: "前后可能下雪"
             )
         }
-        let storm = sample.hour.condition == .storm
-        let probability = sample.hour.rainChance.map { "（\($0)%）" } ?? ""
+        if sample.hour.condition == .storm {
+            return Change(
+                kind: .rain, style: .storm, sample: sample, title: "待会儿可能有雷雨哦",
+                message: "可能有雷雨，尽量在室内避雨，注意安全呀",
+                action: "去室内避雨哦", event: "前后可能有雷雨"
+            )
+        }
+        let chance = sample.hour.rainChance.map { "有 \($0)% 的可能会下雨" } ?? "可能会下雨"
         return Change(
-            kind: .rain, style: storm ? .storm : .rain, sample: sample,
-            title: storm ? "可能有雷雨，留意行程" : "可能下雨，记得带伞",
-            message: storm ? "可能有雷雨，尽量到室内避雨" : "可能下雨\(probability)，出门带雨具",
-            action: storm ? "注意雷雨" : "带伞", event: storm ? "前后可能有雷雨" : "前后可能下雨"
+            kind: .rain, style: .rain, sample: sample, title: "待会儿可能要下雨啦",
+            message: "\(chance)，出门记得带把伞哦",
+            action: "带伞哦", event: "前后可能下雨"
         )
     }
 
@@ -250,50 +252,54 @@ enum ReminderPlanner {
         start: OutfitSnapshot, on morning: Date, daytime: [OutfitSnapshot], atDeparture: [Change], calendar: Calendar
     ) -> (summary: String, card: WatchNotificationCard) {
         let zone = calendar.timeZone
-        var parts = ["出门穿\(start.outfit.clothing)"]
+        var parts = [start.outfit.recommendation]
         var actions: [WatchNotificationCard.Action] = []
         if let warm = atDeparture.first(where: { $0.kind == .warm }) {
             let timing = warm.timing(in: zone)
-            parts.append("\(timing)，热了可以减一层")
+            parts.append("\(timing)，热了就减一件呀")
             actions.append(.init(icon: .jacket, title: warm.action, timing: timing))
         }
         for (index, sample) in daytime.enumerated() {
             let next = index + 1 < daytime.count ? daytime[index + 1] : nil
             guard needsLayer(sample, then: next, comparedWith: start) else { continue }
             let time = WeatherDisplay.clock(sample.hour.date, in: zone)
-            parts.append("\(time) 起可能要加\(sample.outfit.clothing)，出门时带上")
-            let event = sample.outfit.windproof && !start.outfit.windproof ? "起风大" : "体感转凉"
-            actions.append(.init(icon: .jacket, title: "带\(sample.outfit.compactClothing)", timing: "\(time) \(event)"))
+            let windy = sample.outfit.windproof && !start.outfit.windproof
+            let timing = "\(time) \(windy ? "风会大起来" : "开始转凉")"
+            let outfit = sample.outfit
+            let carry = outfit.windproof && outfit.layer == .lightJacket ? "带件防风外套哦" : outfit.carryAction
+            parts.append("\(timing)，\(carry)")
+            actions.append(.init(icon: .jacket, title: outfit.carryAction, timing: timing))
             break
         }
 
-        if let storm = atDeparture.first(where: { $0.style == .storm }) {
-            let timing = storm.timing(in: zone)
-            parts.append("\(timing)，尽量到室内避雨")
-            actions.append(precipitationAction(for: storm.sample, timing: timing))
-        } else if start.outfit.precipitation == .rain {
-            parts.append("出门时有降雨预报，带雨具")
-            actions.append(precipitationAction(for: start, timing: "出门时可能下雨"))
-        } else if start.outfit.precipitation == .snow {
-            parts.append("出门时可能下雪，穿防水鞋")
-            actions.append(precipitationAction(for: start, timing: "出门时可能下雪"))
-        } else if let wet = daytime.first(where: { $0.outfit.precipitation != .none }) {
-            let time = WeatherDisplay.clock(wet.hour.date, in: zone)
-            let snow = wet.outfit.precipitation == .snow
-            let advice = snow ? "可能下雪，备防水鞋" : "可能下雨，带雨具"
-            parts.append("\(time) 前后\(advice)")
-            actions.append(precipitationAction(for: wet, timing: "\(time) 前后可能下\(snow ? "雪" : "雨")"))
+        let departureStorm = atDeparture.first { $0.style == .storm }?.sample
+        let firstWet: OutfitSnapshot? = start.outfit.precipitation == .none
+            ? daytime.first { $0.outfit.precipitation != .none } : start
+        if let wet = departureStorm ?? firstWet {
+            let when = wet.hour.date <= morning ? "出门时" : "\(WeatherDisplay.clock(wet.hour.date, in: zone)) 前后"
+            let timing: String
+            if wet.hour.condition == .storm {
+                timing = "\(when)可能有雷雨"
+                parts.append("\(timing)，尽量在室内避雨哦")
+            } else if wet.outfit.precipitation == .snow {
+                timing = "\(when)可能下雪"
+                parts.append("\(timing)，换双防水鞋吧，路上慢点走哦")
+            } else {
+                timing = "\(when)可能下雨"
+                parts.append("\(timing)，\(actions.isEmpty ? "记得带把伞哦" : "伞也带上吧")")
+            }
+            actions.append(precipitationAction(for: wet, timing: timing, additional: !actions.isEmpty))
         } else if daytime.contains(where: { $0.hour.rainChance != nil || $0.hour.conditionCode != nil }) {
-            parts.append("白天暂无明显降水预报")
+            parts.append("接下来没什么雨雪哦")
         } else {
-            parts.append("暂无白天降水资料")
+            parts.append("暂时还查不到降水预报呢")
         }
         let firstSun = start.outfit.sunProtection ? start : daytime.first { $0.outfit.sunProtection }
         if let firstSun {
-            parts.append("白天紫外线较强，注意防晒")
             let time = WeatherDisplay.clock(firstSun.hour.date, in: zone)
-            let timing = firstSun.hour.date <= morning ? "出门时紫外线较强" : "\(time) 起紫外线较强"
-            actions.append(.init(icon: .sun, title: "做好防晒", timing: timing))
+            let timing = firstSun.hour.date <= morning ? "出门时紫外线较强" : "\(time) 紫外线增强"
+            parts.append("\(timing)，记得防晒呀")
+            actions.append(.init(icon: .sun, title: "记得防晒呀", timing: timing))
         }
         let period: String
         switch calendar.component(.hour, from: morning) {
@@ -303,21 +309,41 @@ enum ReminderPlanner {
         default: period = "晚上"
         }
         let card = WatchNotificationCard(
-            style: .morning, heading: nil, title: "\(start.outfit.compactClothing)出门",
+            style: .morning, heading: WeatherDisplay.greeting(at: morning, in: zone),
+            title: start.outfit.watchRecommendation,
             detail: "\(period) \(WeatherDisplay.degrees(start.hour.temperature))C",
-            secondaryDetail: nil, actions: actions
+            secondaryDetail: nil, actions: actions,
+            narrowTitle: start.outfit.layer == .shortSleeves ? "短袖就好啦" : nil
         )
         return (parts.joined(separator: "。") + "。", card)
     }
 
-    private static func precipitationAction(for sample: OutfitSnapshot, timing: String) -> WatchNotificationCard.Action {
+    private static func precipitationAction(
+        for sample: OutfitSnapshot, timing: String, additional: Bool = false
+    ) -> WatchNotificationCard.Action {
         if sample.outfit.precipitation == .snow {
-            return .init(icon: .boots, title: "穿防水鞋", timing: timing)
+            return .init(icon: .boots, title: "换双防水鞋吧", timing: timing)
         }
         if sample.hour.condition == .storm {
-            return .init(icon: .umbrella, title: "注意雷雨", timing: timing)
+            return .init(icon: .umbrella, title: "去室内避雨哦", timing: timing)
         }
-        return .init(icon: .umbrella, title: "带伞", timing: timing)
+        return .init(icon: .umbrella, title: additional ? "伞也带上吧" : "带伞哦", timing: timing)
+    }
+
+    private static func combinedTitle(for group: [Change]) -> String {
+        let styles = group.map(\.style)
+        if styles.contains(.storm) {
+            return styles.contains(.wind) ? "可能有雷雨和大风哦" : "待会儿可能有雷雨哦"
+        }
+        if styles.contains(.snow) {
+            return styles.contains(.wind) ? "待会儿可能有风雪" : "待会儿可能下雪哦"
+        }
+        if styles.contains(.rain) {
+            if styles.contains(.wind) { return "待会儿有风又有雨" }
+            if styles.contains(.cold) { return "可能要下雨啦，也会有点凉" }
+        }
+        if styles.contains(.warm) && styles.contains(.sun) { return "待会儿会暖和，也有点晒" }
+        return "出门前，看看天气吧"
     }
 
     private static func daytimeAlerts(_ changes: [Change], dayID: String, zone: TimeZone, now: Date) -> [WeatherReminder] {
@@ -327,55 +353,47 @@ enum ReminderPlanner {
             guard let group = groups[onset], let first = group.first else { return nil }
             let ids = group.map { $0.actionID(on: dayID) }
             let time = WeatherDisplay.clock(onset, in: zone)
+            let combined = group.count > 1 ? combinedTitle(for: group) : nil
             let messages = group.map(\.message).joined(separator: "。")
             return WeatherReminder(
                 id: ids[0], kind: first.kind, actionIDs: ids, triggerAt: triggerAt,
-                title: group.count > 1 ? "天气要变了" : first.title, body: "预计 \(time) 起\(messages)。",
+                title: combined ?? first.title, body: "\(time) 左右\(messages)。",
                 compactAction: group.map(\.action).joined(separator: "、"),
-                watchCard: daytimeCard(first: first, additional: group.dropFirst(), zone: zone),
+                watchCard: daytimeCard(first: first, additional: group.dropFirst(), heading: combined, zone: zone),
                 changeAt: onset
             ).scheduled(after: now)
         }
     }
 
     private static func daytimeCard(
-        first: Change, additional: ArraySlice<Change>, zone: TimeZone
+        first: Change, additional: ArraySlice<Change>, heading: String?, zone: TimeZone
     ) -> WatchNotificationCard {
         let timing = first.timing(in: zone)
-        let heading: String?
-        let title: String
+        let hour = first.sample.hour
+        let title = first.style == .rain ? "记得带伞哦" : first.action
         let secondaryDetail: String?
-        switch first.kind {
-        case .layer:
-            heading = "加衣"
-            let outfit = first.sample.outfit
-            title = outfit.layer == .longSleeves ? first.action : outfit.compactClothing
-            secondaryDetail = "体感 \(WeatherDisplay.degrees(first.sample.hour.apparentTemperature))C"
+        switch first.style {
+        case .wind, .cold:
+            secondaryDetail = "体感 \(WeatherDisplay.degrees(hour.apparentTemperature))C"
         case .warm:
-            heading = nil
-            title = first.action
-            secondaryDetail = "体感 \(WeatherDisplay.degrees(first.sample.hour.apparentTemperature))C · \(first.sample.outfit.compactClothing)"
+            secondaryDetail = "体感 \(WeatherDisplay.degrees(hour.apparentTemperature))C · \(first.sample.outfit.compactClothing)"
+        case .storm:
+            secondaryDetail = "出门注意安全呀"
+        case .snow:
+            secondaryDetail = "路上慢点走哦"
         case .rain:
-            heading = nil
-            title = precipitationAction(for: first.sample, timing: timing).title
-            if first.style == .storm {
-                secondaryDetail = "尽量到室内避雨"
-            } else {
-                secondaryDetail = first.style == .rain ? first.sample.hour.rainChance.map { "降雨概率 \($0)%" } : nil
-            }
+            secondaryDetail = hour.rainChance.map { "降雨概率 \($0)%" }
         case .sun:
-            heading = nil
-            title = "做好防晒"
-            secondaryDetail = first.sample.hour.uvIndex.map { "紫外线指数 \(Int($0.rounded(.down)))" }
+            secondaryDetail = hour.uvIndex.map { "紫外线指数 \(Int($0.rounded(.down)))" }
         case .morning:
-            heading = nil
-            title = first.title
             secondaryDetail = nil
         }
         let actions: [WatchNotificationCard.Action] = additional.map { change in
             let timing = change.timing(in: zone)
-            if change.kind == .rain { return precipitationAction(for: change.sample, timing: timing) }
-            return .init(icon: .sun, title: "做好防晒", timing: timing)
+            if change.kind == .rain {
+                return precipitationAction(for: change.sample, timing: timing, additional: true)
+            }
+            return .init(icon: .sun, title: "记得防晒呀", timing: timing)
         }
         return WatchNotificationCard(
             style: first.style, heading: heading, title: title,

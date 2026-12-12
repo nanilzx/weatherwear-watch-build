@@ -2,7 +2,7 @@
 import SwiftUI
 
 enum PhonePreview: String {
-    case today, night, cities, settings, empty
+    case morning, morningDark = "morning-dark", today, night, cities, settings, empty
     case forecastGap = "forecast-gap"
     case weatherSource = "weather-source"
 
@@ -14,28 +14,36 @@ enum PhonePreview: String {
         return Self(rawValue: arguments[flag + 1])
     }
 
-    var now: Date { self == .night ? Self.localDate(20, 48) : Self.localDate(12, 56) }
+    var isMorning: Bool { self == .morning || self == .morningDark }
+
+    var now: Date {
+        if isMorning { return Self.localDate(7, 20) }
+        return self == .night ? Self.localDate(20, 48) : Self.localDate(12, 56)
+    }
 
     var forecast: WeatherForecast? {
         guard self != .empty, self != .weatherSource,
               let city = ForecastLocation.presets(matching: "光明区").first else { return nil }
         let night = self == .night
-        let start = night ? 20 : 12
+        let start = isMorning ? 7 : (night ? 20 : 12)
         let firstHour = self == .forecastGap ? start + 1 : start
-        let hours = (firstHour...(start + 16)).map { hour in
+        let normalTemperature: Double = isMorning ? 23 : 22
+        let normalApparent: Double = isMorning ? 24 : 23
+        let uv: Double = night ? 0 : (isMorning ? 2 : 3)
+        let hours = (firstHour...(start + 16)).map { hour -> WeatherHour in
             let windy = !night && (14...15).contains(hour)
-            let rainy = !night && ((16...17).contains(hour) || hour == 21)
-            let temperature: Double = night ? (hour < 23 ? 15 : 14) : (rainy ? 20 : windy ? 21 : 22)
+            let rainy = !night && ((16...17).contains(hour) || (!isMorning && hour == 21))
+            let temperature: Double = night ? (hour < 23 ? 15 : 14) : (rainy ? 20 : windy ? 21 : normalTemperature)
             return WeatherHour(
                 date: Self.localDate(hour), temperature: temperature,
-                apparentTemperature: night ? 18 : windy || rainy ? 17 : 23,
+                apparentTemperature: night ? 18 : windy || rainy ? 17 : normalApparent,
                 windSpeed: windy ? 31 : 8, windGust: windy ? 46 : 12,
                 rainChance: rainy ? 80 : 10, rainAmount: rainy ? 0.8 : 0,
-                uvIndex: night ? 0 : 3, conditionCode: rainy ? 61 : night && hour >= 23 ? 3 : 0
+                uvIndex: uv, conditionCode: rainy ? 61 : night && hour >= 23 ? 3 : 0
             )
         }
         return WeatherForecast(
-            city: city, timeZoneIdentifier: "Asia/Shanghai", fetchedAt: Self.localDate(start, night ? 42 : 48),
+            city: city, timeZoneIdentifier: "Asia/Shanghai", fetchedAt: Self.localDate(start, isMorning ? 15 : (night ? 42 : 48)),
             hours: hours, source: .qWeather
         )
     }
@@ -59,7 +67,7 @@ struct PhonePreviewView: View {
     var body: some View {
         Group {
             switch preview {
-            case .today, .night, .empty, .forecastGap:
+            case .morning, .morningDark, .today, .night, .empty, .forecastGap:
                 TodayView(store: store, previewTime: preview.now)
             case .cities:
                 CityPickerView(store: store)
@@ -69,7 +77,7 @@ struct PhonePreviewView: View {
                 NavigationStack { QWeatherSettingsView(store: store) }
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(preview == .morning ? .light : .dark)
         .environment(\.locale, Locale(identifier: "zh_Hans_CN"))
     }
 }

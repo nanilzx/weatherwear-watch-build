@@ -13,11 +13,11 @@ final class WatchNotificationPayloadTests: XCTestCase {
 
         XCTAssertEqual(card.style, .morning)
         XCTAssertEqual(card.heading, "测试示例")
-        XCTAssertEqual(card.title, "短袖出门")
+        XCTAssertEqual(card.title, "穿短袖就好啦")
         XCTAssertEqual(card.detail, "上午 23°C")
         XCTAssertEqual(card.actions, [
-            .init(icon: .jacket, title: "带防风外套", timing: "14:00 起风大"),
-            .init(icon: .umbrella, title: "带伞", timing: "16:00 前后可能下雨")
+            .init(icon: .jacket, title: "带件外套哦", timing: "14:00 风会大起来"),
+            .init(icon: .umbrella, title: "伞也带上吧", timing: "16:00 前后可能下雨")
         ])
         XCTAssertEqual(WatchNotificationPayload.card(from: userInfo), card)
     }

@@ -195,8 +195,8 @@ enum PrecipitationAdvice: String, Codable, Equatable, Sendable {
     var item: String? {
         switch self {
         case .none: nil
-        case .rain: "带雨具"
-        case .snow: "穿防水鞋"
+        case .rain: "记得带把伞哦"
+        case .snow: "换双防水鞋吧，路上慢点走哦"
         }
     }
 }
@@ -219,8 +219,59 @@ struct OutfitAdvice: Codable, Equatable, Sendable {
         return clothing
     }
 
-    var accessories: [String] {
-        [precipitation.item, sunProtection ? "注意防晒" : nil].compactMap { $0 }
+    var recommendation: String {
+        if windproof {
+            switch layer {
+            case .warmCoat: return "厚外套选挡风的更暖和哦"
+            case .downJacket: return "穿件挡风的羽绒服吧"
+            default: return "穿件挡风的外套吧"
+            }
+        }
+        switch layer {
+        case .shortSleeves: return "穿短袖就好啦"
+        case .longSleeves: return "薄长袖刚刚好呀"
+        case .sweater: return "长袖配件卫衣，暖和些"
+        case .lightJacket: return "套件薄外套吧"
+        case .warmCoat: return "穿件厚外套吧"
+        case .downJacket: return "该穿羽绒服啦"
+        }
+    }
+
+    var watchRecommendation: String {
+        if windproof {
+            switch layer {
+            case .warmCoat: return "穿防风厚外套"
+            case .downJacket: return "穿防风羽绒服"
+            default: return "穿件防风衣吧"
+            }
+        }
+        switch layer {
+        case .longSleeves: return "薄长袖正好呀"
+        case .sweater: return "长袖配卫衣吧"
+        default: return recommendation
+        }
+    }
+
+    var carryAction: String {
+        switch layer {
+        case .shortSleeves: return "带件短袖吧"
+        case .longSleeves: return "带件薄长袖吧"
+        case .sweater: return "带件卫衣哦"
+        case .lightJacket: return windproof ? "带件外套哦" : "带件薄外套吧"
+        case .warmCoat: return windproof ? "带防风厚外套" : "带件厚外套哦"
+        case .downJacket: return windproof ? "带防风羽绒服" : "带件羽绒服哦"
+        }
+    }
+
+    var layerAction: String {
+        switch layer {
+        case .shortSleeves: return "换件短袖吧"
+        case .longSleeves: return "换件薄长袖吧"
+        case .sweater: return "加件卫衣呀"
+        case .lightJacket: return windproof ? "加件防风衣哦" : "添件薄外套吧"
+        case .warmCoat: return windproof ? "换防风厚外套" : "换件厚外套吧"
+        case .downJacket: return windproof ? "换防风羽绒服" : "穿上羽绒服吧"
+        }
     }
 }
 
@@ -229,6 +280,11 @@ struct OutfitSnapshot: Codable, Equatable, Identifiable, Sendable {
     let outfit: OutfitAdvice
 
     var id: Date { hour.date }
+
+    var accessories: [String] {
+        let wet = hour.condition == .storm ? "可能有雷雨哦，尽量在室内避雨" : outfit.precipitation.item
+        return [wet, outfit.sunProtection ? "记得防晒呀" : nil].compactMap { $0 }
+    }
 
     // Rolling forecasts may start at the next hour. Only the display may look ahead.
     static func forDisplay(in outlook: [Self], at date: Date, validUntil: Date?) -> Self? {
@@ -358,6 +414,17 @@ enum WeatherDisplay {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone
         return calendar
+    }
+
+    static func greeting(at date: Date, in zone: TimeZone, includeOutfitQuestion: Bool = false) -> String {
+        switch calendar(in: zone).component(.hour, from: date) {
+        case 5..<9: includeOutfitQuestion ? "早呀，今天穿什么呢？" : "早呀"
+        case 9..<12: "上午好呀"
+        case 12..<14: "中午好呀"
+        case 14..<18: "下午好呀"
+        case 18..<23: "晚上好呀"
+        default: "夜深啦"
+        }
     }
 
     static func clock(_ date: Date, in zone: TimeZone) -> String {

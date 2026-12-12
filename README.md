@@ -16,8 +16,8 @@
 1. 使用 Xcode 15 或更新版本，具体版本需支持设备系统。工程要求 iOS 17 和 watchOS 10 或更高版本。
 2. 双击 `WeatherWear.xcodeproj`。在 `WeatherWear`、`WeatherWearWatch` 和 `WeatherWearWidget` 三个目标的 `Signing & Capabilities` 中选择同一个开发团队。若 Bundle Identifier 已占用，修改 `Config/Identity.xcconfig` 中的 `WEATHER_WEAR_APP_ID`，三个目标的标识和 App Group 标识会一起调整。
 3. 配对 iPhone 和 Apple Watch，并按设备提示开启开发者模式。在 Xcode 选择 `WeatherWear` 方案和实际 iPhone 后运行。如手表上还未出现「带件衣」，在 Xcode 选择 `WeatherWearWatch` 方案和配对的手表，再运行一次。 [Apple 跑真机说明](https://developer.apple.com/documentation/xcode/running-your-app-in-simulator-or-on-a-device)
-4. 在 iPhone 点击顶部地点，选「使用当前位置」并允许 App 使用期间定位，或手动搜索城市或区。打开手表上的「带件衣」，点击「开启手表通知」并允许。在手表上点「发送测试提醒」，约 5 秒后展开通知。卡片标有「测试示例」，显示 14:00 起风大时带防风外套、16:00 前后可能下雨时带伞。小屏可以上滑或转动数码表冠读完长通知。通知的显示方式受手表通知设置和专注模式影响。
-5. 将晨报改为预报地点当地时间的 2 到 3 分钟后。在手表上确认提示「已排」及下一条提醒的时间。收到通知后，可将晨报改回日常时间。
+4. 在 iPhone 点击顶部地点，选「使用当前位置」并允许 App 使用期间定位，或手动搜索城市或区。打开手表上的「带件衣」，点击「开启手表通知」并允许。在手表上点「发送测试提醒」，约 5 秒后展开通知。卡片标有「测试示例」，显示「带件外套哦」（14:00 风会大起来）和「伞也带上吧」（16:00 前后可能下雨）。小屏可以上滑或转动数码表冠读完长通知。通知的显示方式受手表通知设置和专注模式影响。
+5. 将晨报改为预报地点当地时间的 2 到 3 分钟后。在手表上确认「还有」后面的提醒数量和「下次提醒你」的时间。收到通知后，可将晨报改回日常时间。
 
 ## 配置和风天气
 
@@ -37,7 +37,7 @@ GitHub Actions 的 `weatherwear-watchbridge-ipa` 产物提供该 IPA。在 Mac �
 
 1. 从表盘向上转动数码表冠打开智能叠放。长按智能叠放，点击添加按钮并选择「带件衣」。
 2. 若表盘提供矩形复杂功能槽位，也可长按表盘，进入编辑，在该槽位选择「带件衣」。 [Apple 矩形小组件](https://developer.apple.com/documentation/widgetkit/widgetfamily/accessoryrectangular)
-3. 首次安装或升级后，先打开两端 App，让手表收到预报并写入共享计划。组件会显示等待同步、暂无待发提醒或预报已过期等实际状态。WidgetKit 决定最近一次刷新何时显示。
+3. 首次安装或升级后，先打开两端 App，让手表收到预报并写入共享计划。组件会显示等待同步、暂时没有小提醒啦或预报已过期等实际状态。WidgetKit 决定最近一次刷新何时显示。
 
 ## 预报更新
 

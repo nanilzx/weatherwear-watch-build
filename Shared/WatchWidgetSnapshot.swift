@@ -105,7 +105,7 @@ struct WatchWidgetSnapshot: Codable, Equatable, Sendable {
         return WatchWidgetCard(
             symbol: outfit == nil ? "clock" : "tshirt", title: outfit?.outfit.compactClothing ?? "暂无小时建议",
             time: next.map { WeatherDisplay.upcoming($0.triggerAt, in: zone, now: date) },
-            detail: next.map { $0.compactAction ?? $0.title } ?? "暂无待发提醒",
+            detail: next.map { $0.compactAction ?? $0.title } ?? "暂时没有小提醒啦",
             weather: outfit.map { .init(temperature: $0.hour.temperature, condition: $0.hour.condition) },
             qWeatherAttributions: qWeatherAttributions,
             placeName: placeName,
@@ -113,7 +113,7 @@ struct WatchWidgetSnapshot: Codable, Equatable, Sendable {
                 let hour = WeatherDisplay.calendar(in: zone).component(.hour, from: $0.hour.date)
                 return .init(condition: $0.hour.condition, localHour: hour)
             } ?? .unavailable,
-            advice: outfit.map { Self.advice(for: $0.outfit) } ?? "在 iPhone 刷新天气",
+            advice: outfit.map { Self.advice(for: $0) } ?? "在 iPhone 刷新天气",
             forecastLabel: outfit?.forecastLabel(at: date, in: zone)
         )
     }
@@ -124,11 +124,12 @@ struct WatchWidgetSnapshot: Codable, Equatable, Sendable {
             .first { !$0.isEmpty && $0 != "当前位置" }
     }
 
-    private static func advice(for outfit: OutfitAdvice) -> String {
-        switch outfit.precipitation {
-        case .rain: return "出门带伞"
-        case .snow: return "穿防水鞋"
-        case .none: return outfit.layer == .shortSleeves && !outfit.windproof ? "短袖出门" : outfit.compactClothing
+    private static func advice(for sample: OutfitSnapshot) -> String {
+        if sample.hour.condition == .storm { return "去室内避雨哦" }
+        switch sample.outfit.precipitation {
+        case .rain: return "带伞哦"
+        case .snow: return "换双防水鞋吧"
+        case .none: return sample.outfit.watchRecommendation
         }
     }
 

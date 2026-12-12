@@ -12,9 +12,9 @@ final class ForecastRulesTests: XCTestCase {
         XCTAssertTrue(change.body.contains("防风"))
         let card = try XCTUnwrap(change.watchCard)
         XCTAssertEqual(card.style, .wind)
-        XCTAssertEqual(card.heading, "加衣")
-        XCTAssertEqual(card.title, "防风外套")
-        XCTAssertEqual(card.detail, "14:00 起风变大")
+        XCTAssertNil(card.heading)
+        XCTAssertEqual(card.title, "加件防风衣哦")
+        XCTAssertEqual(card.detail, "14:00 风会大起来")
         XCTAssertEqual(card.secondaryDetail, "体感 23°C")
         let morning = try XCTUnwrap(plan.reminders.first { $0.kind == .morning })
         XCTAssertTrue(morning.body.contains("短袖"))
@@ -35,7 +35,7 @@ final class ForecastRulesTests: XCTestCase {
         XCTAssertEqual(change.triggerAt, instant("2026-06-02T06:30:00Z"))
         XCTAssertTrue(change.body.contains("外套"))
         XCTAssertEqual(change.watchCard?.style, .cold)
-        XCTAssertEqual(change.watchCard?.detail, "15:00 体感转凉")
+        XCTAssertEqual(change.watchCard?.detail, "15:00 开始转凉")
         XCTAssertEqual(change.watchCard?.secondaryDetail, "体感 10°C")
     }
 
@@ -74,21 +74,24 @@ final class ForecastRulesTests: XCTestCase {
         let card = try XCTUnwrap(decoded.watchCard)
 
         XCTAssertEqual(plan.reminders.map(\.kind), [.morning])
-        XCTAssertEqual(card.title, "短袖出门")
+        XCTAssertEqual(morning.title, "早呀，今天这样穿吧")
+        XCTAssertEqual(card.heading, "早呀")
+        XCTAssertEqual(card.title, "穿短袖就好啦")
+        XCTAssertEqual(card.narrowTitle, "短袖就好啦")
         XCTAssertEqual(card.detail, "上午 23°C")
         XCTAssertEqual(card.actions, [
-            .init(icon: .jacket, title: "带防风外套", timing: "14:00 起风大"),
-            .init(icon: .umbrella, title: "带伞", timing: "16:00 前后可能下雨")
+            .init(icon: .jacket, title: "带件外套哦", timing: "14:00 风会大起来"),
+            .init(icon: .umbrella, title: "伞也带上吧", timing: "16:00 前后可能下雨")
         ])
     }
 
     func testMorningPreparationItemsSurvivePlanSyncAndNotificationPayload() throws {
-        let jacket = WatchNotificationCard.Action(icon: .jacket, title: "带防风外套", timing: "14:00 起风大")
-        let umbrella = WatchNotificationCard.Action(icon: .umbrella, title: "带伞", timing: "16:00 前后可能下雨")
+        let jacket = WatchNotificationCard.Action(icon: .jacket, title: "带件外套哦", timing: "14:00 风会大起来")
+        let umbrella = WatchNotificationCard.Action(icon: .umbrella, title: "伞也带上吧", timing: "16:00 前后可能下雨")
         let cases: [(forecast: WeatherForecast, actions: [WatchNotificationCard.Action])] = [
             (makeForecast(), []),
             (makeForecast(windyHours: 14...16), [jacket]),
-            (makeForecast(rainHours: 16...17), [umbrella]),
+            (makeForecast(rainHours: 16...17), [.init(icon: .umbrella, title: "带伞哦", timing: umbrella.timing)]),
             (makeForecast(windyHours: 14...16, rainHours: 16...17), [jacket, umbrella])
         ]
 
@@ -121,7 +124,7 @@ final class ForecastRulesTests: XCTestCase {
         let replacement = try XCTUnwrap(revision.reminders.first { $0.kind == .layer })
         XCTAssertEqual(previous.id, replacement.id)
         XCTAssertEqual(replacement.triggerAt, instant("2026-06-02T07:30:00Z"))
-        XCTAssertEqual(replacement.watchCard?.detail, "16:00 起风变大")
+        XCTAssertEqual(replacement.watchCard?.detail, "16:00 风会大起来")
         XCTAssertFalse(revision.pending(at: local(8), handledIDs: Set(previous.actionIDs)).contains(replacement))
     }
 
@@ -133,7 +136,7 @@ final class ForecastRulesTests: XCTestCase {
         XCTAssertGreaterThan(change.triggerAt, refresh)
         XCTAssertLessThanOrEqual(change.triggerAt, refresh.addingTimeInterval(10))
         XCTAssertEqual(change.actionIDs.count, 2)
-        XCTAssertEqual(change.watchCard?.detail, "14:00 起风变大")
+        XCTAssertEqual(change.watchCard?.detail, "14:00 风会大起来")
 
         let early = ReminderPlanner.plan(for: forecast, preferences: .init(), now: local(6))
         let arrival = local(14).addingTimeInterval(-60)
@@ -205,7 +208,7 @@ final class ForecastRulesTests: XCTestCase {
         let morning = ReminderPlanner.plan(for: early, preferences: .init(), now: local(6))
         let atDeparture = morning.pending(at: local(6))
         XCTAssertEqual(atDeparture.map(\.kind), [.morning])
-        XCTAssertEqual(atDeparture.first?.watchCard?.actions.first?.title, "带伞")
+        XCTAssertEqual(atDeparture.first?.watchCard?.actions.first?.title, "带伞哦")
         let handled = Set(try XCTUnwrap(atDeparture.first).actionIDs)
         XCTAssertTrue(commute.pending(at: local(8).addingTimeInterval(-600), handledIDs: handled).isEmpty)
         XCTAssertEqual(morning.pending(at: local(8).addingTimeInterval(-600)).map(\.kind), [.rain])
@@ -214,6 +217,7 @@ final class ForecastRulesTests: XCTestCase {
         preferences.morningHour = 11
         let laterMorning = ReminderPlanner.plan(for: early, preferences: preferences, now: local(6))
         XCTAssertEqual(laterMorning.reminders.map(\.kind), [.rain, .morning])
+        XCTAssertEqual(laterMorning.reminders.last?.watchCard?.heading, "上午好呀")
         let evening = ReminderPlanner.plan(for: makeForecast(rainHours: 22...23), preferences: preferences, now: local(19))
         XCTAssertEqual(evening.reminders.map(\.triggerAt), [local(22).addingTimeInterval(-1800)])
         let night = ReminderPlanner.plan(for: makeForecast(rainHours: 23...23), preferences: preferences, now: local(19))
@@ -248,7 +252,7 @@ final class ForecastRulesTests: XCTestCase {
         let rain = try XCTUnwrap(plan.reminders.first)
         XCTAssertEqual(rain.symbol, "cloud.rain")
         let pending = plan.pending(at: local(13), handledIDs: Set(rain.actionIDs))
-        XCTAssertEqual(pending.first?.watchCard?.title, "注意雷雨")
+        XCTAssertEqual(pending.first?.watchCard?.title, "去室内避雨哦")
         XCTAssertEqual(pending.first?.triggerAt, local(14).addingTimeInterval(-1800))
     }
 
@@ -262,7 +266,7 @@ final class ForecastRulesTests: XCTestCase {
         let plan = ReminderPlanner.plan(for: forecast, preferences: .init(), now: local(6))
         let warm = try XCTUnwrap(plan.reminders.first { $0.kind == .warm })
         XCTAssertEqual(warm.triggerAt, local(10).addingTimeInterval(-1800))
-        XCTAssertEqual(warm.watchCard?.title, "可以减一层")
+        XCTAssertEqual(warm.watchCard?.title, "热了减一件呀")
         let change = try XCTUnwrap(plan.reminders.first { $0.kind == .layer })
         XCTAssertEqual(change.triggerAt, local(17).addingTimeInterval(-1800))
         XCTAssertEqual(plan.todayPreparation, [])
@@ -284,9 +288,12 @@ final class ForecastRulesTests: XCTestCase {
         XCTAssertEqual(afternoon.count, 1)
         let notification = try XCTUnwrap(afternoon.first)
         XCTAssertEqual(notification.actionIDs.count, 2)
-        XCTAssertTrue(notification.body.contains("雨具"))
+        XCTAssertEqual(notification.title, "待会儿有风又有雨")
+        XCTAssertEqual(notification.watchCard?.heading, notification.title)
+        XCTAssertEqual(notification.watchCard?.title, "加件防风衣哦")
+        XCTAssertTrue(notification.body.contains("带把伞"))
         XCTAssertEqual(notification.watchCard?.actions, [
-            .init(icon: .umbrella, title: "带伞", timing: "14:00 前后可能下雨")
+            .init(icon: .umbrella, title: "伞也带上吧", timing: "14:00 前后可能下雨")
         ])
     }
 

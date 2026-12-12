@@ -68,7 +68,7 @@ struct ReminderSettingsView: View {
         PhoneSection(title: "通知") {
             VStack(spacing: 0) {
                 Toggle(isOn: $store.preferences.morningEnabled) {
-                    PhoneRowLabel(title: "早间穿衣提醒", icon: "sunrise", theme: theme, tint: theme.warm)
+                    PhoneRowLabel(title: "每日穿衣提醒", icon: "sunrise", theme: theme, tint: theme.warm)
                 }
                 .phoneRow()
                 if store.preferences.morningEnabled {
@@ -94,7 +94,7 @@ struct ReminderSettingsView: View {
     }
 
     private var warmthSettings: some View {
-        PhoneSection(title: "体感偏好") {
+        PhoneSection(title: "你怕冷还是怕热呀？") {
             HStack(spacing: 4) {
                 ForEach(WarmthPreference.allCases) { preference in
                     let selected = store.preferences.warmth == preference

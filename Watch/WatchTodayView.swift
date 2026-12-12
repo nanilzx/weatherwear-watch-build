@@ -85,9 +85,6 @@ struct WatchTodayContent: View {
         let palette = WatchCardPalette(sky: widget.sky)
         let condition = current.hour.condition.name
         let heading = [widget.forecastLabel, condition, widget.placeName].compactMap { $0 }.joined(separator: " · ")
-        let clothing = current.outfit.precipitation == .none
-            ? widget.advice ?? current.outfit.clothing
-            : current.outfit.clothing
         return VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .top, spacing: 5) {
                 Text(heading)
@@ -102,12 +99,12 @@ struct WatchTodayContent: View {
                 .font(.system(size: temperatureSize, weight: .medium).monospacedDigit())
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-            Text(clothing).font(.headline)
+            Text(current.outfit.watchRecommendation).font(.headline)
             Text("体感 \(WeatherDisplay.degrees(current.hour.apparentTemperature))")
                 .font(.caption2.monospacedDigit())
                 .foregroundStyle(.white.opacity(0.92))
-            if !current.outfit.accessories.isEmpty {
-                Text(current.outfit.accessories.joined(separator: " · "))
+            if !current.accessories.isEmpty {
+                Text(current.accessories.joined(separator: " · "))
                     .font(.caption2.weight(.medium))
                     .foregroundStyle(.white.opacity(0.92))
             }
@@ -122,7 +119,7 @@ struct WatchTodayContent: View {
         switch status.access {
         case .undetermined, .denied:
             VStack(alignment: .leading, spacing: 5) {
-                statusHeading("通知未开启", symbol: "bell.slash")
+                statusHeading("还没开启提醒哦", symbol: "bell.slash")
                 if status.access == .undetermined {
                     controlButton("开启手表通知", tint: buttonTint, action: enableNotifications)
                 } else {
@@ -136,7 +133,7 @@ struct WatchTodayContent: View {
             if let next = pending.first {
                 nextReminder(next)
             } else {
-                statusHeading("暂无待发提醒", symbol: "bell")
+                statusHeading("暂时没有小提醒啦", symbol: "bell")
                     .watchCardSurface(reminderBackground)
             }
             if status.access == .quiet {
@@ -145,7 +142,7 @@ struct WatchTodayContent: View {
                     .foregroundStyle(.secondary)
             }
             if pending.count > 1 {
-                controlButton(showSchedule ? "收起提醒" : "已排 \(pending.count) 条 · 查看全部", tint: buttonTint) {
+                controlButton(showSchedule ? "收起提醒" : "还有 \(pending.count) 条 · 查看全部", tint: buttonTint) {
                     showSchedule.toggle()
                 }
                 if showSchedule {
@@ -154,13 +151,13 @@ struct WatchTodayContent: View {
                     }
                 }
             } else if pending.count == 1 {
-                Text("已排 1 条提醒").font(.caption2).foregroundStyle(.secondary)
+                Text("还有 1 条提醒哦").font(.caption2).foregroundStyle(.secondary)
             }
             controlButton("发送测试提醒", tint: reminderBackground, action: sendTestNotification)
         }
     }
 
-    private func nextReminder(_ reminder: WeatherReminder, label: String = "下一条提醒") -> some View {
+    private func nextReminder(_ reminder: WeatherReminder, label: String = "下次提醒你") -> some View {
         let zone = plan.timeZoneIdentifier.flatMap { TimeZone(identifier: $0) } ?? .current
         let time = WeatherDisplay.upcoming(reminder.triggerAt, in: zone, now: now)
         return VStack(alignment: .leading, spacing: 5) {

@@ -49,7 +49,7 @@ final class WatchWidgetSnapshotTests: XCTestCase {
         let card = widget.card(at: local(12, 20))
         XCTAssertEqual(card.title, "短袖")
         XCTAssertNil(card.time)
-        XCTAssertEqual(card.detail, "暂无待发提醒")
+        XCTAssertEqual(card.detail, "暂时没有小提醒啦")
     }
 
     func testWidgetUsesTheRevisedScheduleAndLocalDayBoundary() {
@@ -147,7 +147,11 @@ final class WatchWidgetSnapshotTests: XCTestCase {
             XCTAssertEqual(card.sky, test.sky)
             XCTAssertEqual(card.stackSymbol, test.symbol)
             XCTAssertEqual(card.placeName, "光明区")
-            XCTAssertEqual(card.advice, test.sky == .rain ? "出门带伞" : "短袖出门")
+            switch test.code {
+            case 95: XCTAssertEqual(card.advice, "去室内避雨哦")
+            case 61: XCTAssertEqual(card.advice, "带伞哦")
+            default: XCTAssertEqual(card.advice, "穿短袖就好啦")
+            }
         }
     }
 
@@ -159,7 +163,7 @@ final class WatchWidgetSnapshotTests: XCTestCase {
 
         XCTAssertEqual(card.placeName, longDistrict)
         XCTAssertTrue(card.stackAccessibilityText.contains(longDistrict))
-        XCTAssertTrue(card.stackAccessibilityText.contains("短袖出门"))
+        XCTAssertTrue(card.stackAccessibilityText.contains("穿短袖就好啦"))
         XCTAssertFalse(card.stackAccessibilityText.contains("13:30"))
         XCTAssertEqual(card.time, "13:30")
 
@@ -184,7 +188,7 @@ final class WatchWidgetSnapshotTests: XCTestCase {
         let gap = cached.card(at: now)
         XCTAssertEqual(gap.weather, .init(temperature: 23, condition: .rain))
         XCTAssertEqual(gap.sky, .rain)
-        XCTAssertEqual(gap.advice, "出门带伞")
+        XCTAssertEqual(gap.advice, "带伞哦")
         XCTAssertEqual(gap.weatherLabel, "13:00 预报")
         XCTAssertTrue(gap.stackAccessibilityText.contains("13:00 预报"))
         XCTAssertFalse(gap.accessibilityText.contains("现在穿"))
@@ -192,7 +196,7 @@ final class WatchWidgetSnapshotTests: XCTestCase {
         let current = cached.card(at: local(13))
         XCTAssertEqual(current.weather, .init(temperature: 23, condition: .rain))
         XCTAssertEqual(current.sky, .rain)
-        XCTAssertEqual(current.advice, "出门带伞")
+        XCTAssertEqual(current.advice, "带伞哦")
         XCTAssertEqual(current.placeName, "光明区")
         XCTAssertEqual(current.weatherLabel, "现在穿")
         XCTAssertTrue(cached.timelineDates(startingAt: now).contains(local(13)))
