@@ -64,7 +64,17 @@ struct WatchNotificationCardView: View {
                         Text(narrowTitle).font(.system(size: 21 * textScale, weight: .bold))
                     }
                 } else {
+                    #if os(macOS)
+                    if card.actions.isEmpty, card.heading != nil, card.secondaryDetail == nil {
+                        Text(card.title)
+                            .lineLimit(card.title.contains("\n") ? 2 : 1)
+                            .minimumScaleFactor(0.72)
+                    } else {
+                        Text(card.title)
+                    }
+                    #else
                     Text(card.title)
+                    #endif
                 }
             }
             .font(.system(size: headlineSize * textScale, weight: .bold))
@@ -88,6 +98,11 @@ struct WatchNotificationCardView: View {
     }
 
     private func heading(for card: WatchNotificationCard, label: String) -> String {
+        #if os(macOS)
+        if card.actions.isEmpty, let heading = card.heading, card.secondaryDetail == nil {
+            return heading
+        }
+        #endif
         if card.style == .morning { return card.heading ?? label }
         // Older plans use a generic heading and rely on the style for single alerts.
         if card.actions.isEmpty { return label }

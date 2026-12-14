@@ -9,6 +9,24 @@ struct RenderWatchPreviews {
         guard CommandLine.arguments.count == 2 else { throw RenderError.missingOutputDirectory }
         _ = NSApplication.shared
         let output = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+        for (layout, proposed, compact) in [("new", true, false), ("small", true, true), ("original", false, false)] {
+            try render(
+                CareSheet(proposed: proposed, compact: compact),
+                to: output.appendingPathComponent("care-\(layout)-overview.png")
+            )
+            for sample in CareSample.samples {
+                let card = sample.notification(proposed: proposed, compact: compact)
+                let payload = try WatchNotificationPayload.userInfo(for: card)
+                guard WatchNotificationPayload.card(from: payload) == card,
+                      card.title.replacingOccurrences(of: "\n", with: "") == sample.title,
+                      card.detail.replacingOccurrences(of: "\n", with: "") == sample.message.replacingOccurrences(of: "\n", with: "")
+                else { throw RenderError.missingReminder }
+                let frame = CareFrame(sample: sample, proposed: proposed, compact: compact)
+                    .padding(10)
+                    .background(Color.black)
+                try render(frame, to: output.appendingPathComponent("care-\(layout)-\(sample.id).png"), scale: 4)
+            }
+        }
         let examples = try PreviewExamples()
         let day = PreviewExamples.changeDay()
         let alerts = day.pending(at: day.generatedAt).filter { $0.kind != .morning }
@@ -60,9 +78,9 @@ struct RenderWatchPreviews {
     }
 
     @MainActor
-    private static func render<Content: View>(_ view: Content, to url: URL) throws {
+    private static func render<Content: View>(_ view: Content, to url: URL, scale: CGFloat = 2) throws {
         let renderer = ImageRenderer(content: view.environment(\.colorScheme, .dark))
-        renderer.scale = 2
+        renderer.scale = scale
         renderer.isOpaque = true
         guard let image = renderer.cgImage,
               let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
@@ -283,6 +301,7 @@ private struct HomePreview: View {
 
 private struct WatchFrame<Content: View>: View {
     let time: String
+    var width: CGFloat = 176
     @ViewBuilder var content: Content
 
     var body: some View {
@@ -299,7 +318,7 @@ private struct WatchFrame<Content: View>: View {
             content
         }
         .padding(10)
-        .frame(width: 176)
+        .frame(width: width)
         .background(Color(red: 0.04, green: 0.055, blue: 0.085), in: RoundedRectangle(cornerRadius: 22))
     }
 }
@@ -455,5 +474,127 @@ private struct PreviewExamples {
     private static func date(_ hour: Int, _ minute: Int = 0) -> Date {
         ISO8601DateFormatter().date(from: "2026-06-01T16:00:00Z")!
             .addingTimeInterval(Double(hour * 3600 + minute * 60))
+    }
+}
+
+
+private struct CareSample: Identifiable {
+    let id: String
+    let scene: String
+    let style: WatchNotificationCard.Style
+    let hour: Int
+    let temperature: Int
+    let title: String
+    let message: String
+    let compactTitle: String
+    let compactMessage: String
+
+    var time: String { String(format: "%02d:30", hour - 1) }
+    var forecast: String { String(format: "%02d:00", hour) + "  体感 \(temperature)°C" }
+
+    static let samples: [CareSample] = [
+        CareSample(
+            id: "01-evening", scene: "白天暖，晚上凉", style: .cold, hour: 19, temperature: 19,
+            title: "晚上有点凉哦", message: "白天还挺暖和的，\n晚上可别着凉啦。",
+            compactTitle: "晚上\n有点凉哦", compactMessage: "白天还挺暖和的，\n晚上可别着凉啦。"
+        ),
+        CareSample(
+            id: "02-wind", scene: "风力增强", style: .wind, hour: 16, temperature: 20,
+            title: "外面起风啦", message: "风吹着会有点冷，\n记得注意保暖呀。",
+            compactTitle: "外面起风啦", compactMessage: "风吹着会有点冷，\n记得注意保暖呀。"
+        ),
+        CareSample(
+            id: "03-rapid", scene: "突然降温", style: .cold, hour: 15, temperature: 14,
+            title: "一下子冷了好多", message: "待会儿要降温啦，\n记得多穿一点哦。",
+            compactTitle: "一下子\n冷了好多", compactMessage: "待会儿要降温啦，\n记得多穿一点哦。"
+        ),
+        CareSample(
+            id: "04-sunset", scene: "日落转凉", style: .cold, hour: 18, temperature: 17,
+            title: "太阳下山啦", message: "外面也渐渐凉下来了，\n照顾好自己呀。",
+            compactTitle: "太阳下山啦", compactMessage: "外面也渐渐\n凉下来了，\n照顾好自己呀。"
+        ),
+        CareSample(
+            id: "05-cold-wind", scene: "低温起风", style: .wind, hour: 10, temperature: 9,
+            title: "外面风有点大哦", message: "天已经够冷啦，\n出去记得挡挡风呀。",
+            compactTitle: "外面风\n有点大哦", compactMessage: "天已经够冷啦，\n出去记得挡挡风呀。"
+        ),
+        CareSample(
+            id: "06-rain", scene: "降雨伴随降温", style: .rain, hour: 14, temperature: 16,
+            title: "下雨了，也变凉啦", message: "记得带伞，\n别淋湿了着凉哦。",
+            compactTitle: "下雨了，\n也变凉啦", compactMessage: "记得带伞，\n别淋湿了着凉哦。"
+        ),
+        CareSample(
+            id: "07-dinner", scene: "晚饭前 · 起风又降温", style: .wind, hour: 18, temperature: 18,
+            title: "晚上风大，有点冷", message: "中午还暖洋洋的，\n晚上就凉下来啦，\n记得注意保暖哦。",
+            compactTitle: "晚上风大，\n有点冷", compactMessage: "中午还暖洋洋的，\n晚上就凉下来啦，\n记得注意保暖哦。"
+        )
+    ]
+
+    func notification(proposed: Bool, compact: Bool) -> WatchNotificationCard {
+        let narrow = proposed && compact
+        return WatchNotificationCard(
+            style: style, heading: proposed ? forecast : nil,
+            title: narrow ? compactTitle : title,
+            detail: proposed ? (narrow ? compactMessage : message) : message.replacingOccurrences(of: "\n", with: ""),
+            secondaryDetail: proposed ? nil : forecast,
+            actions: [],
+            qWeatherAttributions: []
+        )
+    }
+}
+
+private struct CareFrame: View {
+    let sample: CareSample
+    let proposed: Bool
+    let compact: Bool
+
+    var body: some View {
+        WatchFrame(time: sample.time, width: compact ? 148 : 176) {
+            WatchNotificationCardView(card: sample.notification(proposed: proposed, compact: compact))
+        }
+    }
+}
+
+private struct CareSheet: View {
+    let proposed: Bool
+    let compact: Bool
+
+    var body: some View {
+        PreviewBoard(title: proposed ? (compact ? "关怀提醒 · 小屏" : "关怀提醒") : "关怀提醒 · 原版式") {
+            ForEach(0..<2, id: \.self) { row in
+                HStack(alignment: .top, spacing: 14) {
+                    ForEach(CareSample.samples.dropFirst(row * 3).prefix(3)) { sample in
+                        CareFrame(sample: sample, proposed: proposed, compact: compact)
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+            }
+            let dinner = CareSample.samples[6]
+            HStack(spacing: 14) {
+                CareFrame(sample: dinner, proposed: proposed, compact: compact)
+                    .frame(width: 185)
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(dinner.scene)
+                        .font(.system(size: 17, weight: .semibold))
+                    HStack(alignment: .center, spacing: 22) {
+                        forecastHour("12:00", symbol: "sun.max.fill", temperature: 26, wind: 3)
+                        Image(systemName: "arrow.right").foregroundStyle(.secondary)
+                        forecastHour("18:00", symbol: "wind", temperature: 18, wind: 19)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, 12)
+            }
+        }
+    }
+
+    private func forecastHour(_ time: String, symbol: String, temperature: Int, wind: Int) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label(time, systemImage: symbol)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Color(red: 0.76, green: 0.92, blue: 0.84))
+            Text("体感 \(temperature)°C").font(.system(size: 16, weight: .semibold))
+            Text("风速 \(wind) km/h").font(.system(size: 12)).foregroundStyle(.secondary)
+        }
     }
 }
