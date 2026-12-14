@@ -9,13 +9,14 @@ enum ReminderPlanner {
         let message: String
         let action: String
         let event: String
+        var careSlot: Int? = nil
+        var careCopy: CareCopy? = nil
 
         func actionID(on dayID: String) -> String {
+            if let careSlot { return "\(dayID).care.\(careSlot)" }
             switch style {
             case .rain, .storm, .snow:
                 return "\(dayID).\(style.rawValue).\(Int(sample.hour.date.timeIntervalSince1970))"
-            case .wind:
-                return "\(dayID).wind"
             default:
                 return "\(dayID).\(kind.rawValue)"
             }
@@ -91,7 +92,10 @@ enum ReminderPlanner {
         }
         let daytime = available.filter { $0.hour.date >= morning && $0.hour.date < close }
         // A morning packing suggestion compares with departure. A daytime alert needs a new onset.
-        let changes = changes(in: available, during: start..<close, now: now)
+        let changes = changes(
+            in: available, during: start..<close, now: now,
+            warmth: preferences.warmth, calendar: calendar, city: forecast.city
+        )
         let atDeparture = changes.filter { $0.sample.hour.date.timeIntervalSince(morning) == 1800 }
         let report = morningSample.map {
             morningReport(start: $0, on: morning, daytime: daytime, atDeparture: atDeparture, calendar: calendar)
@@ -125,7 +129,7 @@ enum ReminderPlanner {
         let timing = change.timing(in: zone)
         switch change.kind {
         case .layer:
-            return .init(icon: .jacket, title: change.sample.outfit.carryAction, timing: timing)
+            return .init(icon: .jacket, title: change.title, timing: timing)
         case .rain:
             return precipitationAction(for: change.sample, timing: timing)
         case .sun:
@@ -136,32 +140,32 @@ enum ReminderPlanner {
     }
 
     private static func changes(
-        in samples: [OutfitSnapshot], during window: Range<Date>, now: Date
+        in samples: [OutfitSnapshot], during window: Range<Date>, now: Date,
+        warmth: WarmthPreference, calendar: Calendar, city: WeatherCity
     ) -> [Change] {
         var result: [Change] = []
         var seen = Set<WatchNotificationCard.Style>()
+        var care = CareDay(warmth: warmth)
         for (index, sample) in samples.enumerated() {
             let date = sample.hour.date
-            guard window.contains(date), date > now else { continue }
+            guard window.contains(date) else { continue }
             let previous = index > 0 ? samples[index - 1] : nil
             let next = index + 1 < samples.count ? samples[index + 1] : nil
             let adjacent = previous.map { date.timeIntervalSince($0.hour.date) == 3600 } ?? false
-            if let previous, adjacent {
-                if needsLayer(sample, then: next, comparedWith: previous) {
-                    let windy = sample.outfit.windproof && !previous.outfit.windproof
-                    if seen.insert(windy ? .wind : .cold).inserted {
-                        result.append(layerChange(sample, windy: windy))
-                    }
-                } else if !seen.contains(.warm), let next,
-                          warmsUp(at: index, in: samples, then: next) {
-                    seen.insert(.warm)
-                    let temperature = WeatherDisplay.degrees(sample.hour.apparentTemperature)
-                    result.append(Change(
-                        kind: .warm, style: .warm, sample: sample, title: "待会儿就暖和啦",
-                        message: "体感会升到 \(temperature)C，热了就减一件呀，可以换成\(sample.outfit.compactClothing)",
-                        action: "热了减一件呀", event: "开始回暖"
-                    ))
-                }
+            // Replay earlier hours too, so a refresh doesn't turn the same cold spell into a new alert.
+            let cooling = care.change(at: index, in: samples, calendar: calendar, city: city)
+            guard date > now else { continue }
+            if let cooling {
+                result.append(cooling)
+            } else if adjacent, !seen.contains(.warm), let next,
+                      warmsUp(at: index, in: samples, then: next) {
+                seen.insert(.warm)
+                let temperature = WeatherDisplay.degrees(sample.hour.apparentTemperature)
+                result.append(Change(
+                    kind: .warm, style: .warm, sample: sample, title: "待会儿就暖和啦",
+                    message: "体感会升到 \(temperature)C，热了就减一件呀，可以换成\(sample.outfit.compactClothing)",
+                    action: "热了减一件呀", event: "开始回暖"
+                ))
             }
 
             // Two dry hours separate showers. A change to snow or thunder warrants its own warning.
@@ -186,16 +190,137 @@ enum ReminderPlanner {
         return result
     }
 
-    private static func layerChange(_ sample: OutfitSnapshot, windy: Bool) -> Change {
-        let action = sample.outfit.layerAction
-        let temperature = WeatherDisplay.degrees(sample.hour.apparentTemperature)
-        let reason = windy ? "风会大起来，体感 \(temperature)C" : "会转凉，体感 \(temperature)C"
-        return Change(
-            kind: .layer, style: windy ? .wind : .cold, sample: sample,
-            title: windy ? "风要大起来啦" : "待会儿要降温啦",
-            message: "\(reason)。\(action)，别着凉啦",
-            action: action, event: windy ? "风会大起来" : "开始转凉"
+    private struct CareDay {
+        let warmth: WarmthPreference
+        private var peak: Double?
+        private var warmNoon = false
+        private var first: WeatherHour?
+        private var count = 0
+        private var lowSinceFirst = Double.infinity
+        private var recovered = false
+
+        init(warmth: WarmthPreference) {
+            self.warmth = warmth
+        }
+
+        mutating func change(
+            at index: Int, in samples: [OutfitSnapshot], calendar: Calendar, city: WeatherCity
+        ) -> Change? {
+            let sample = samples[index]
+            let hour = sample.hour
+            let localHour = calendar.component(.hour, from: hour.date)
+            let temperature = hour.apparentTemperature
+            let earlierPeak = peak
+            if localHour < 17 {
+                peak = max(peak ?? temperature, temperature)
+                if (11...14).contains(localHour), temperature >= 22,
+                   hour.condition == .clear || hour.condition == .partlyCloudy {
+                    warmNoon = true
+                }
+            }
+            guard count < 2 else { return nil }
+            if first != nil {
+                lowSinceFirst = min(lowSinceFirst, temperature)
+                if temperature >= lowSinceFirst + 2 { recovered = true }
+            }
+
+            // Compare timestamps, not row offsets. A missing measurement is not calm wind.
+            let previous = samples[..<index].last?.hour
+            let oneHour = previous.flatMap { hour.date.timeIntervalSince($0.date) == 3600 ? $0 : nil }
+            let threeHours = samples[..<index].suffix(3).last {
+                hour.date.timeIntervalSince($0.hour.date) == 3 * 3600
+            }?.hour
+            let next = samples.dropFirst(index + 1).first?.hour
+            let following = next.flatMap { $0.date.timeIntervalSince(hour.date) == 3600 ? $0 : nil }
+            let drop1 = oneHour.map { $0.apparentTemperature - temperature } ?? 0
+            let drop3 = threeHours.map { $0.apparentTemperature - temperature } ?? 0
+            let riseInWind = threeHours.map { hour.windSpeed - $0.windSpeed } ?? 0
+            let windHolds = following.map { $0.windSpeed >= 15 } ?? false
+            let windy = hour.windSpeed >= 15 && windHolds
+            let coldWind = temperature < 15 && windy && riseInWind >= 8
+            let coolingWind = windy && riseInWind >= 10 && drop3 >= 2
+            let adjustment = warmth.adjustment / 2
+            let rapid = drop1 >= 3 + adjustment
+            let sustained = drop3 >= 4 + adjustment
+            let dayDrop = (earlierPeak ?? temperature) - temperature >= 6 + adjustment
+            let anotherDrop = first.map { $0.apparentTemperature - temperature >= 5 } ?? false
+            let coolEnough = temperature <= 21 - warmth.adjustment
+            guard coldWind || (coolEnough && (rapid || sustained || dayDrop || coolingWind || anotherDrop)) else {
+                return nil
+            }
+
+            // Ignore a brief dip that immediately rebounds, but keep sudden drops.
+            if !rapid && !coldWind && !anotherDrop {
+                if drop1 < 0 { return nil }
+                if let following, following.apparentTemperature >= temperature + 2 { return nil }
+            }
+            if let first, !anotherDrop {
+                guard hour.date.timeIntervalSince(first.date) >= 4 * 3600 else { return nil }
+                let newWind = (coldWind || coolingWind) && (oneHour?.windSpeed ?? hour.windSpeed) < 15
+                let newCooling = drop1 > 0 && (rapid || sustained || (recovered && dayDrop))
+                guard newWind || newCooling else { return nil }
+            }
+
+            count += 1
+            if first == nil {
+                first = hour
+                lowSinceFirst = temperature
+            }
+            let evening = localHour >= 17 && warmNoon && dayDrop
+            let copy: CareCopy
+            if sample.outfit.precipitation == .rain && hour.condition != .storm {
+                copy = .rain
+            } else if coolingWind || coldWind {
+                copy = evening ? .dinner : (coldWind ? .coldWind : .wind)
+            } else if evening {
+                copy = .evening
+            } else if rapid {
+                copy = .rapid
+            } else if localHour >= 16 && Self.nearSunset(at: hour.date, city: city, calendar: calendar) {
+                copy = .sunset
+            } else {
+                copy = .gradual
+            }
+            return Change(
+                kind: .layer, style: copy.style, sample: sample, title: copy.title, message: copy.message,
+                action: copy.title, event: copy.style == .wind ? "风会大起来" : "开始转凉",
+                careSlot: count, careCopy: copy
+            )
+        }
+
+        // Approximate solar elevation at notification time. This selects wording only.
+        private static func nearSunset(at onset: Date, city: WeatherCity, calendar: Calendar) -> Bool {
+            let date = onset.addingTimeInterval(-1800)
+            guard let day = calendar.ordinality(of: .day, in: .year, for: date) else { return false }
+            let radians = Double.pi / 180
+            let latitude = city.latitude * radians
+            let declination = 23.44 * radians * sin(2 * .pi * (Double(day) - 81) / 365)
+            let utcHour = date.timeIntervalSince1970.truncatingRemainder(dividingBy: 86400) / 3600
+            let hourAngle = (15 * (utcHour - 12) + city.longitude) * radians
+            let elevation = sin(latitude) * sin(declination) + cos(latitude) * cos(declination) * cos(hourAngle)
+            return sin(hourAngle) > 0 && elevation < sin(-5 * radians) && elevation > sin(-18 * radians)
+        }
+    }
+
+    private struct CareCopy {
+        let style: WatchNotificationCard.Style
+        let narrowTitle: String
+        let message: String
+        var narrowMessage: String? = nil
+
+        var title: String { narrowTitle.replacingOccurrences(of: "\n", with: "") }
+
+        static let evening = Self(style: .cold, narrowTitle: "晚上\n有点凉哦", message: "白天还挺暖和的，\n晚上可别着凉啦。")
+        static let wind = Self(style: .wind, narrowTitle: "外面起风啦", message: "风吹着会有点冷，\n记得注意保暖呀。")
+        static let rapid = Self(style: .cold, narrowTitle: "一下子\n冷了好多", message: "待会儿要降温啦，\n记得多穿一点哦。")
+        static let sunset = Self(
+            style: .cold, narrowTitle: "太阳下山啦", message: "外面也渐渐凉下来了，\n照顾好自己呀。",
+            narrowMessage: "外面也渐渐\n凉下来了，\n照顾好自己呀。"
         )
+        static let coldWind = Self(style: .wind, narrowTitle: "外面风\n有点大哦", message: "天已经够冷啦，\n出去记得挡挡风呀。")
+        static let rain = Self(style: .rain, narrowTitle: "下雨了，\n也变凉啦", message: "记得带伞，\n别淋湿了着凉哦。")
+        static let dinner = Self(style: .wind, narrowTitle: "晚上风大，\n有点冷", message: "中午还暖洋洋的，\n晚上就凉下来啦，\n记得注意保暖哦。")
+        static let gradual = Self(style: .cold, narrowTitle: "有点凉啦", message: "外面慢慢凉下来了，\n别着凉哦。")
     }
 
     private static func precipitationChange(_ sample: OutfitSnapshot) -> Change {
@@ -259,17 +384,23 @@ enum ReminderPlanner {
             parts.append("\(timing)，热了就减一件呀")
             actions.append(.init(icon: .jacket, title: warm.action, timing: timing))
         }
-        for (index, sample) in daytime.enumerated() {
-            let next = index + 1 < daytime.count ? daytime[index + 1] : nil
-            guard needsLayer(sample, then: next, comparedWith: start) else { continue }
-            let time = WeatherDisplay.clock(sample.hour.date, in: zone)
-            let windy = sample.outfit.windproof && !start.outfit.windproof
-            let timing = "\(time) \(windy ? "风会大起来" : "开始转凉")"
-            let outfit = sample.outfit
-            let carry = outfit.windproof && outfit.layer == .lightJacket ? "带件防风外套哦" : outfit.carryAction
-            parts.append("\(timing)，\(carry)")
-            actions.append(.init(icon: .jacket, title: outfit.carryAction, timing: timing))
-            break
+        if let care = atDeparture.first(where: { $0.kind == .layer }) {
+            let timing = care.timing(in: zone)
+            parts.append("\(timing)，记得保暖哦")
+            actions.append(.init(icon: .jacket, title: "记得保暖哦", timing: timing))
+        } else {
+            for (index, sample) in daytime.enumerated() {
+                let next = index + 1 < daytime.count ? daytime[index + 1] : nil
+                guard needsLayer(sample, then: next, comparedWith: start) else { continue }
+                let time = WeatherDisplay.clock(sample.hour.date, in: zone)
+                let windy = sample.outfit.windproof && !start.outfit.windproof
+                let timing = "\(time) \(windy ? "风会大起来" : "开始转凉")"
+                let outfit = sample.outfit
+                let carry = outfit.windproof && outfit.layer == .lightJacket ? "带件防风外套哦" : outfit.carryAction
+                parts.append("\(timing)，\(carry)")
+                actions.append(.init(icon: .jacket, title: outfit.carryAction, timing: timing))
+                break
+            }
         }
 
         let departureStorm = atDeparture.first { $0.style == .storm }?.sample
@@ -332,16 +463,8 @@ enum ReminderPlanner {
 
     private static func combinedTitle(for group: [Change]) -> String {
         let styles = group.map(\.style)
-        if styles.contains(.storm) {
-            return styles.contains(.wind) ? "可能有雷雨和大风哦" : "待会儿可能有雷雨哦"
-        }
-        if styles.contains(.snow) {
-            return styles.contains(.wind) ? "待会儿可能有风雪" : "待会儿可能下雪哦"
-        }
-        if styles.contains(.rain) {
-            if styles.contains(.wind) { return "待会儿有风又有雨" }
-            if styles.contains(.cold) { return "可能要下雨啦，也会有点凉" }
-        }
+        if styles.contains(.storm) { return "待会儿可能有雷雨哦" }
+        if styles.contains(.snow) { return "待会儿可能下雪哦" }
         if styles.contains(.warm) && styles.contains(.sun) { return "待会儿会暖和，也有点晒" }
         return "出门前，看看天气吧"
     }
@@ -353,6 +476,25 @@ enum ReminderPlanner {
             guard let group = groups[onset], let first = group.first else { return nil }
             let ids = group.map { $0.actionID(on: dayID) }
             let time = WeatherDisplay.clock(onset, in: zone)
+            if let copy = first.careCopy {
+                let others = group.dropFirst().filter { !($0.style == .rain && first.style == .rain) }
+                let forecast = "\(time)  体感 \(WeatherDisplay.degrees(first.sample.hour.apparentTemperature))C"
+                let urgent = others.first { $0.style == .storm || $0.style == .snow }
+                let title = urgent?.title ?? first.title
+                let actions = others.compactMap { preparationAction($0, in: zone) }
+                let card = WatchNotificationCard(
+                    style: first.style, heading: nil, title: first.title, detail: first.message,
+                    secondaryDetail: nil, actions: actions, narrowTitle: copy.narrowTitle,
+                    careForecast: forecast, narrowDetail: copy.narrowMessage
+                )
+                let notes = others.map { $0.message + "。" }.joined()
+                let message = first.message.replacingOccurrences(of: "\n", with: "")
+                return WeatherReminder(
+                    id: ids[0], kind: .layer, actionIDs: ids, triggerAt: triggerAt, title: title,
+                    body: "\(forecast) · \(message)\(notes)", compactAction: title,
+                    watchCard: card, changeAt: onset
+                ).scheduled(after: now)
+            }
             let combined = group.count > 1 ? combinedTitle(for: group) : nil
             let messages = group.map(\.message).joined(separator: "。")
             return WeatherReminder(

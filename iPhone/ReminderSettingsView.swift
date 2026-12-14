@@ -87,7 +87,7 @@ struct ReminderSettingsView: View {
                 .phoneRow()
             }
             .phonePanel(theme)
-            Text("按预报地点的当地时间，通常提前 30 分钟提醒 08:00 至 22:00 的变化。分开的两场雨会分别提醒，错过提前时间会尽量在天气变化前补发。")
+            Text("按当地时间，通常提前 30 分钟提醒 08:00 至 22:00 的天气变化。体感变凉、冷天起风时会提醒你保暖，每天最多两次。分开的两场雨会分别提醒。")
                 .font(.footnote)
                 .foregroundStyle(theme.secondary)
         }

@@ -44,10 +44,16 @@ struct WatchNotificationCardView: View {
         let (label, symbol, palette) = card.style.presentation
         return VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .top, spacing: 5) {
-                Text(heading(for: card, label: label))
-                    .font(.system(size: labelSize * textScale, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.92))
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                Group {
+                    if let forecast = card.careForecast {
+                        Text(forecast).monospacedDigit().minimumScaleFactor(0.8)
+                    } else {
+                        Text(heading(for: card, label: label))
+                    }
+                }
+                .font(.system(size: labelSize * textScale, weight: .medium))
+                .foregroundStyle(.white.opacity(0.92))
+                .frame(maxWidth: .infinity, alignment: .leading)
                 if card.style != .snow, let snow = card.snowAlertSymbol {
                     WatchCardIcon(tint: WatchCardPalette.snow.iconTint, size: 19) {
                         Image(systemName: snow)
@@ -61,6 +67,11 @@ struct WatchNotificationCardView: View {
                 if let narrowTitle = card.narrowTitle {
                     ViewThatFits(in: .horizontal) {
                         Text(card.title).fixedSize(horizontal: true, vertical: false)
+                        if card.careForecast != nil {
+                            Text(card.title)
+                                .font(.system(size: headlineSize * 0.75 * textScale, weight: .bold))
+                                .fixedSize(horizontal: true, vertical: false)
+                        }
                         Text(narrowTitle).font(.system(size: 21 * textScale, weight: .bold))
                     }
                 } else {
@@ -69,8 +80,17 @@ struct WatchNotificationCardView: View {
             }
             .font(.system(size: headlineSize * textScale, weight: .bold))
             .accessibilityAddTraits(.isHeader)
-            Text(card.detail)
-                .font(.system(size: detailSize * textScale, weight: .semibold).monospacedDigit())
+            Group {
+                if let narrowDetail = card.narrowDetail {
+                    ViewThatFits(in: .horizontal) {
+                        Text(card.detail).fixedSize(horizontal: true, vertical: false)
+                        Text(narrowDetail)
+                    }
+                } else {
+                    Text(card.detail)
+                }
+            }
+            .font(.system(size: detailSize * textScale, weight: .semibold).monospacedDigit())
             if let secondary = card.secondaryDetail {
                 Text(secondary)
                     .font(.system(size: labelSize * textScale).monospacedDigit())

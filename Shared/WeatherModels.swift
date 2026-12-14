@@ -262,17 +262,6 @@ struct OutfitAdvice: Codable, Equatable, Sendable {
         case .downJacket: return windproof ? "带防风羽绒服" : "带件羽绒服哦"
         }
     }
-
-    var layerAction: String {
-        switch layer {
-        case .shortSleeves: return "换件短袖吧"
-        case .longSleeves: return "换件薄长袖吧"
-        case .sweater: return "加件卫衣呀"
-        case .lightJacket: return windproof ? "加件防风衣哦" : "添件薄外套吧"
-        case .warmCoat: return windproof ? "换防风厚外套" : "换件厚外套吧"
-        case .downJacket: return windproof ? "换防风羽绒服" : "穿上羽绒服吧"
-        }
-    }
 }
 
 struct OutfitSnapshot: Codable, Equatable, Identifiable, Sendable {
@@ -326,7 +315,12 @@ struct WeatherReminder: Codable, Equatable, Identifiable, Sendable {
     var watchCard: WatchNotificationCard? = nil
     var changeAt: Date? = nil
 
-    var symbol: String { watchCard?.snowAlertSymbol ?? kind.symbol }
+    var symbol: String {
+        if let snow = watchCard?.snowAlertSymbol { return snow }
+        if kind == .layer, watchCard?.style == .cold { return "thermometer.low" }
+        if kind == .layer, watchCard?.style == .rain { return "cloud.rain" }
+        return kind.symbol
+    }
 
     // The same shower can move by an hour or two when the forecast is revised.
     // Only precipitation actions have an onset suffix. Daily actions use their exact ID.
@@ -354,7 +348,8 @@ struct WeatherReminder: Codable, Equatable, Identifiable, Sendable {
     }
 
     var conciseBody: String {
-        guard let watchCard, watchCard.style != .morning, watchCard.actions.isEmpty else { return body }
+        guard let watchCard, watchCard.style != .morning, watchCard.careForecast == nil,
+              watchCard.actions.isEmpty else { return body }
         return [watchCard.detail, watchCard.secondaryDetail].compactMap { $0 }.joined(separator: " · ")
     }
 }

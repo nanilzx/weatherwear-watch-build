@@ -30,6 +30,29 @@ struct RenderWatchPreviews {
             to: output.appendingPathComponent("WeatherWear-Overview.png")
         )
         guard alerts.count == 6 else { throw RenderError.missingReminder }
+        let care = try PreviewExamples.careAlerts()
+        for compact in [false, true] {
+            let name = compact ? "WeatherWear-Care-Small.png" : "WeatherWear-Care.png"
+            try render(
+                PreviewBoard(title: compact ? "保暖提醒 · 小屏" : "保暖提醒") {
+                    ForEach(0..<3) { row in
+                        HStack(alignment: .top, spacing: 14) {
+                            ForEach(row * 3..<min(row * 3 + 3, care.count), id: \.self) { index in
+                                let reminder = care[index]
+                                WatchFrame(
+                                    time: WeatherDisplay.clock(reminder.triggerAt, in: examples.zone),
+                                    width: compact ? 148 : 176
+                                ) {
+                                    WatchNotificationCardView(card: reminder.watchCard)
+                                }
+                                .frame(width: 185)
+                            }
+                        }
+                    }
+                },
+                to: output.appendingPathComponent(name)
+            )
+        }
         try render(
             PreviewBoard(title: "一天的天气变化") {
                 ForEach(0..<2) { row in
@@ -283,6 +306,7 @@ private struct HomePreview: View {
 
 private struct WatchFrame<Content: View>: View {
     let time: String
+    var width: CGFloat = 176
     @ViewBuilder var content: Content
 
     var body: some View {
@@ -299,7 +323,7 @@ private struct WatchFrame<Content: View>: View {
             content
         }
         .padding(10)
-        .frame(width: 176)
+        .frame(width: width)
         .background(Color(red: 0.04, green: 0.055, blue: 0.085), in: RoundedRectangle(cornerRadius: 22))
     }
 }
@@ -350,7 +374,7 @@ private struct PreviewExamples {
             Self.reminder(.snow, in: Self.plan(snowHour: 10)),
             Self.reminder(.sun, in: allActions)
         ]
-        combined = try Self.reminder(.wind, in: Self.plan(windHour: 14, rainHour: 14))
+        combined = try Self.reminder(.rain, in: Self.plan(windHour: 14, rainHour: 14))
         self.calmMorning = calmMorning
         self.rainMorning = rainMorning
         self.twoActionsMorning = twoActionsMorning
@@ -411,11 +435,51 @@ private struct PreviewExamples {
         return reminder
     }
 
+    static func careAlerts() throws -> [WeatherReminder] {
+        func alert(
+            from start: Int, feelsLike: [Double], winds: [Double] = [],
+            rainAt: Int? = nil, winter: Bool = false
+        ) throws -> WeatherReminder {
+            let city = WeatherCity(id: 1796236, name: "上海", region: nil, country: "中国", latitude: 31.23, longitude: 121.47)
+            let day = winter ? ISO8601DateFormatter().date(from: "2026-12-01T16:00:00Z")! : date(0)
+            let now = day.addingTimeInterval(6 * 3600)
+            let hours = feelsLike.enumerated().map { index, temperature in
+                let hour = start + index
+                let wind = winds.isEmpty ? 5 : winds[index]
+                let rain = rainAt == hour
+                return WeatherHour(
+                    date: day.addingTimeInterval(Double(hour * 3600)),
+                    temperature: temperature, apparentTemperature: temperature,
+                    windSpeed: wind, windGust: wind + 4, rainChance: rain ? 85 : 0,
+                    rainAmount: rain ? 1 : 0, uvIndex: nil, conditionCode: rain ? 61 : 0
+                )
+            }
+            let forecast = WeatherForecast(
+                city: city, timeZoneIdentifier: "Asia/Shanghai", fetchedAt: now, hours: hours, source: .qWeather
+            )
+            let plan = ReminderPlanner.plan(for: forecast, preferences: .init(), now: now)
+            guard let care = plan.pending(at: now).first(where: { $0.kind == .layer }) else {
+                throw RenderError.missingReminder
+            }
+            return care
+        }
+        return try [
+            alert(from: 13, feelsLike: [26, 25, 24, 23, 22, 21, 19, 19]),
+            alert(from: 13, feelsLike: [22, 22, 21, 20, 20], winds: [5, 6, 9, 16, 16]),
+            alert(from: 12, feelsLike: [20, 20, 20, 14, 14]),
+            alert(from: 15, feelsLike: [21, 20, 19, 17, 17], winter: true),
+            alert(from: 7, feelsLike: [9, 9, 9, 9, 9], winds: [7, 8, 9, 15, 15]),
+            alert(from: 11, feelsLike: [20, 20, 20, 16, 16], rainAt: 14),
+            alert(from: 12, feelsLike: [26, 27, 26, 24, 23, 22, 18, 15, 14], winds: [3, 4, 4, 6, 8, 11, 19, 20, 18]),
+            alert(from: 10, feelsLike: [21, 20, 19, 17, 17])
+        ]
+    }
+
     static func changeDay() -> ReminderPlan {
         let hours = (6...23).map { hour -> WeatherHour in
             let wet = [9, 17, 18].contains(hour)
             let wind = hour >= 22
-            let temperature: Double = hour < 12 ? 17 : hour == 14 ? 19 : wind ? 22 : 24
+            let temperature: Double = hour < 12 ? 17 : hour == 14 ? 19 : wind ? 20 : 24
             return WeatherHour(
                 date: date(hour), temperature: temperature, apparentTemperature: temperature,
                 windSpeed: wind ? 31 : 8, windGust: wind ? 46 : 12,

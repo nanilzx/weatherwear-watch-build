@@ -3,19 +3,20 @@ import XCTest
 @testable import WeatherWearCore
 
 final class ForecastRulesTests: XCTestCase {
-    func testSustainedWindRequiresAnOuterLayerEvenAtUnchangedTemperature() throws {
+    func testSustainedWindWithTwoDegreeFeelsLikeDropWarnsAtUnchangedAirTemperature() throws {
         let forecast = makeForecast(windyHours: 14...16)
         let plan = ReminderPlanner.plan(for: forecast, preferences: .init(), now: local(6))
 
         let change = try XCTUnwrap(plan.reminders.first { $0.kind == .layer })
         XCTAssertEqual(change.triggerAt, instant("2026-06-02T05:30:00Z"))
-        XCTAssertTrue(change.body.contains("防风"))
+        XCTAssertTrue(change.body.contains("风吹着"))
         let card = try XCTUnwrap(change.watchCard)
         XCTAssertEqual(card.style, .wind)
         XCTAssertNil(card.heading)
-        XCTAssertEqual(card.title, "加件防风衣哦")
-        XCTAssertEqual(card.detail, "14:00 风会大起来")
-        XCTAssertEqual(card.secondaryDetail, "体感 23°C")
+        XCTAssertEqual(card.title, "外面起风啦")
+        XCTAssertEqual(card.detail, "风吹着会有点冷，\n记得注意保暖呀。")
+        XCTAssertEqual(card.careForecast, "14:00  体感 21°C")
+        XCTAssertNil(card.secondaryDetail)
         let morning = try XCTUnwrap(plan.reminders.first { $0.kind == .morning })
         XCTAssertTrue(morning.body.contains("短袖"))
         XCTAssertTrue(morning.body.contains("防风"))
@@ -33,10 +34,10 @@ final class ForecastRulesTests: XCTestCase {
 
         let change = try XCTUnwrap(plan.reminders.first { $0.kind == .layer })
         XCTAssertEqual(change.triggerAt, instant("2026-06-02T06:30:00Z"))
-        XCTAssertTrue(change.body.contains("外套"))
+        XCTAssertTrue(change.body.contains("记得多穿一点哦"))
         XCTAssertEqual(change.watchCard?.style, .cold)
-        XCTAssertEqual(change.watchCard?.detail, "15:00 开始转凉")
-        XCTAssertEqual(change.watchCard?.secondaryDetail, "体感 10°C")
+        XCTAssertEqual(change.watchCard?.title, "一下子冷了好多")
+        XCTAssertEqual(change.watchCard?.careForecast, "15:00  体感 10°C")
     }
 
     func testRainAndUVCanBothAffectTheOutfit() {
@@ -124,7 +125,7 @@ final class ForecastRulesTests: XCTestCase {
         let replacement = try XCTUnwrap(revision.reminders.first { $0.kind == .layer })
         XCTAssertEqual(previous.id, replacement.id)
         XCTAssertEqual(replacement.triggerAt, instant("2026-06-02T07:30:00Z"))
-        XCTAssertEqual(replacement.watchCard?.detail, "16:00 风会大起来")
+        XCTAssertEqual(replacement.watchCard?.careForecast, "16:00  体感 21°C")
         XCTAssertFalse(revision.pending(at: local(8), handledIDs: Set(previous.actionIDs)).contains(replacement))
     }
 
@@ -136,7 +137,8 @@ final class ForecastRulesTests: XCTestCase {
         XCTAssertGreaterThan(change.triggerAt, refresh)
         XCTAssertLessThanOrEqual(change.triggerAt, refresh.addingTimeInterval(10))
         XCTAssertEqual(change.actionIDs.count, 2)
-        XCTAssertEqual(change.watchCard?.detail, "14:00 风会大起来")
+        XCTAssertEqual(change.watchCard?.title, "下雨了，也变凉啦")
+        XCTAssertEqual(change.watchCard?.careForecast, "14:00  体感 21°C")
 
         let early = ReminderPlanner.plan(for: forecast, preferences: .init(), now: local(6))
         let arrival = local(14).addingTimeInterval(-60)
@@ -288,13 +290,11 @@ final class ForecastRulesTests: XCTestCase {
         XCTAssertEqual(afternoon.count, 1)
         let notification = try XCTUnwrap(afternoon.first)
         XCTAssertEqual(notification.actionIDs.count, 2)
-        XCTAssertEqual(notification.title, "待会儿有风又有雨")
-        XCTAssertEqual(notification.watchCard?.heading, notification.title)
-        XCTAssertEqual(notification.watchCard?.title, "加件防风衣哦")
-        XCTAssertTrue(notification.body.contains("带把伞"))
-        XCTAssertEqual(notification.watchCard?.actions, [
-            .init(icon: .umbrella, title: "伞也带上吧", timing: "14:00 前后可能下雨")
-        ])
+        XCTAssertEqual(notification.title, "下雨了，也变凉啦")
+        XCTAssertEqual(notification.watchCard?.style, .rain)
+        XCTAssertEqual(notification.watchCard?.title, notification.title)
+        XCTAssertTrue(notification.body.contains("记得带伞，别淋湿了着凉哦。"))
+        XCTAssertEqual(notification.watchCard?.actions, [])
     }
 
     func testDecoderSkipsRowsWithMissingEssentialMeasurements() throws {
@@ -337,7 +337,7 @@ final class ForecastRulesTests: XCTestCase {
             let snowy = snowHours?.contains(hour) == true
             let code = snowy ? 71 : stormHours?.contains(hour) == true ? 95 : rainy ? 80 : 2
             return WeatherHour(
-                date: local(hour), temperature: cold ? 11 : 23, apparentTemperature: cold ? 10 : 23,
+                date: local(hour), temperature: cold ? 11 : 23, apparentTemperature: cold ? 10 : windy ? 21 : 23,
                 windSpeed: windy ? 31 : 8, windGust: windy ? 46 : 12,
                 rainChance: rainy ? 80 : 10, rainAmount: rainy ? 0.8 : 0,
                 uvIndex: 2, conditionCode: code
