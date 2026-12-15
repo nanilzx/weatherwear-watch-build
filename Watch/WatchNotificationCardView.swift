@@ -13,19 +13,7 @@ struct WatchNotificationCardView: View {
     var body: some View {
         Group {
             if let card {
-                VStack(alignment: .leading, spacing: 4) {
-                    panel(card)
-                    if let attributions = card.qWeatherAttributions {
-                        Text("天气数据 · 和风天气")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                        ForEach(Array(attributions.enumerated()), id: \.offset) { _, attribution in
-                            Text(attribution)
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
+                panel(card)
             } else {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(fallbackTitle)

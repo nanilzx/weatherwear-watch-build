@@ -44,6 +44,18 @@ struct ReminderSettingsView: View {
                             .phonePanel(theme)
                         }
                         .buttonStyle(.plain)
+                        if store.plan.source == .qWeather {
+                            Link("天气数据 · 和风天气", destination: URL(string: "https://www.qweather.com/")!)
+                            ForEach(Array((store.plan.attributions ?? []).enumerated()), id: \.offset) { _, attribution in
+                                if let url = URL(string: attribution), url.scheme == "https", url.host != nil {
+                                    Link("数据归属说明", destination: url)
+                                } else {
+                                    Text(attribution)
+                                }
+                            }
+                        } else if store.plan.fetchedAt != nil {
+                            Link("天气数据 · Open-Meteo", destination: URL(string: "https://open-meteo.com/")!)
+                        }
                     }
                 }
                 .frame(maxWidth: 620)

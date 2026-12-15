@@ -30,7 +30,6 @@ struct TodayView: View {
                     forecastContents(at: context.date)
                     #endif
                 }
-                footer
             }
             .frame(maxWidth: 620)
             .frame(maxWidth: .infinity)
@@ -122,6 +121,12 @@ struct TodayView: View {
             }
             let future = Array(plan.outlook.filter { $0.hour.date > now && $0.hour.date < validUntil }.prefix(10))
             if !future.isEmpty { hourly(future, zone: zone) }
+        }
+        if let fetchedAt = plan.fetchedAt {
+            Text("\(WeatherDisplay.clock(fetchedAt, in: zone)) 更新")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(theme.secondary)
+                .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
 
@@ -353,32 +358,5 @@ struct TodayView: View {
             }
             .scrollIndicators(.hidden)
         }
-    }
-
-    private var footer: some View {
-        HStack(alignment: .top) {
-            if store.plan.source == .qWeather {
-                VStack(alignment: .leading, spacing: 4) {
-                    Link("天气数据 · 和风天气", destination: URL(string: "https://www.qweather.com/")!)
-                    ForEach(Array((store.plan.attributions ?? []).enumerated()), id: \.offset) { _, attribution in
-                        if let url = URL(string: attribution), url.scheme == "https", url.host != nil {
-                            Link(attribution, destination: url)
-                        } else {
-                            Text(attribution)
-                        }
-                    }
-                }
-            } else if store.plan.fetchedAt != nil {
-                Link("天气数据 · Open-Meteo", destination: URL(string: "https://open-meteo.com/")!)
-            }
-            Spacer(minLength: 14)
-            if let fetchedAt = store.plan.fetchedAt {
-                let zone = store.plan.timeZoneIdentifier.flatMap { TimeZone(identifier: $0) } ?? .current
-                Text("\(WeatherDisplay.clock(fetchedAt, in: zone)) 更新")
-                    .monospacedDigit()
-            }
-        }
-        .font(.caption)
-        .foregroundStyle(theme.secondary)
     }
 }

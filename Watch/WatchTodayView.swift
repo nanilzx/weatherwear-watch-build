@@ -56,16 +56,6 @@ struct WatchTodayContent: View {
                 }
                 .watchCardSurface(WatchCardPalette.unavailable.background)
             }
-            if let attributions = card.qWeatherAttributions {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("天气数据 · 和风天气")
-                    ForEach(Array(attributions.enumerated()), id: \.offset) { _, attribution in
-                        Text(attribution)
-                    }
-                }
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-            }
             reminderControls(pending: pending)
             if status.hadError {
                 Text("部分提醒未能安排，打开应用后会重试。")
