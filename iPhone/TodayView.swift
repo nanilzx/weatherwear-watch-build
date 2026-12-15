@@ -165,9 +165,6 @@ struct TodayView: View {
                 }
             }
             .phonePanel(theme)
-            Label(store.watchStatus.message, systemImage: store.watchStatus.symbol)
-                .font(.caption)
-                .foregroundStyle(theme.secondary)
         }
     }
 
