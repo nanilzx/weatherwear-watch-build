@@ -4,6 +4,40 @@
 	classes = {};
 	objectVersion = 56;
 	objects = {
+		8BF38C72F62147BE8D33DD56 /* OutfitRules.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 6A3B88508C9FC8D2982E767C /* OutfitRules.swift */;
+		};
+		8BF38C72F62147BE8D33DD55 /* ReminderPlanner.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 0A54384EB482D4A04BAE5997 /* ReminderPlanner.swift */;
+		};
+		8BF38C72F62147BE8D33DD54 /* OpenMeteoClient.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = DCD8B852D83DE741B4AF5AE7 /* OpenMeteoClient.swift */;
+		};
+		8BF38C72F62147BE8D33DD53 /* QWeatherClient.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 9BB26BE67BEE474390EB7713 /* QWeatherClient.swift */;
+		};
+		8BF38C72F62147BE8D33DD52 /* QWeatherKeychain.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 9BB26BE67BEE474390EB7714 /* QWeatherKeychain.swift */;
+		};
+		8BF38C72F62147BE8D33DD51 /* WeatherSync.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 8BF38C72F62147BE8D33DD48 /* WeatherSync.swift */;
+		};
+		8BF38C72F62147BE8D33DD50 /* WeatherSync.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 8BF38C72F62147BE8D33DD48 /* WeatherSync.swift */;
+		};
+		8BF38C72F62147BE8D33DD48 /* WeatherSync.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = WeatherSync.swift;
+			sourceTree = "<group>";
+		};
 		28CFC6D738C1ECD810808D4D /* Assets.xcassets in Resources */ = {
 			isa = PBXBuildFile;
 			fileRef = B2B68E549B1172AF29D39DF5 /* Assets.xcassets */;
@@ -551,6 +585,7 @@
 				5F8B5EC2D71141F2805F8FEB /* WatchNotificationCard.swift */,
 				BEB8F34848670BE0197950EE /* WatchWidgetSnapshot.swift */,
 				1716387E7520E6BCAFA4BFA8 /* WeatherModels.swift */,
+				8BF38C72F62147BE8D33DD48 /* WeatherSync.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -770,6 +805,7 @@
 				FFC4B84981C76C8C1935C9FA /* ReminderPlanner.swift in Sources */,
 				4952946E074F4DCA93380E98 /* WatchNotificationCard.swift in Sources */,
 				2BAD61C48D51498490AE4C62 /* WatchCardPalette.swift in Sources */,
+				8BF38C72F62147BE8D33DD50 /* WeatherSync.swift in Sources */,
 				D6B850B82DEA10BC7C300A2E /* WeatherModels.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -786,6 +822,12 @@
 				AB01D843A6434CC63C83951E /* WatchStore.swift in Sources */,
 				F07936580267976D97190714 /* WatchTodayView.swift in Sources */,
 				6F133488F9FBC16CF1037EE9 /* WeatherWearWatchApp.swift in Sources */,
+				8BF38C72F62147BE8D33DD51 /* WeatherSync.swift in Sources */,
+				8BF38C72F62147BE8D33DD52 /* QWeatherKeychain.swift in Sources */,
+				8BF38C72F62147BE8D33DD53 /* QWeatherClient.swift in Sources */,
+				8BF38C72F62147BE8D33DD54 /* OpenMeteoClient.swift in Sources */,
+				8BF38C72F62147BE8D33DD55 /* ReminderPlanner.swift in Sources */,
+				8BF38C72F62147BE8D33DD56 /* OutfitRules.swift in Sources */,
 				02BAEC1E7687921E04011822 /* WeatherModels.swift in Sources */,
 				A3C0CEFE98F6D7879B2FE068 /* WatchWidgetSnapshot.swift in Sources */,
 				49A75780BBC31D07B7DBE936 /* WatchWidgetCache.swift in Sources */,
@@ -821,7 +863,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				GENERATE_INFOPLIST_FILE = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -846,7 +888,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				GENERATE_INFOPLIST_FILE = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -872,7 +914,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				GENERATE_INFOPLIST_FILE = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -910,7 +952,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				GENERATE_INFOPLIST_FILE = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -935,7 +977,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				GENERATE_INFOPLIST_FILE = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -961,7 +1003,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				GENERATE_INFOPLIST_FILE = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

@@ -16,6 +16,8 @@ struct OpenMeteoClient: Sendable {
             query: [
                 .init(name: "latitude", value: String(city.latitude)),
                 .init(name: "longitude", value: String(city.longitude)),
+                .init(name: "current", value: variables.filter { $0 != "precipitation_probability" }.joined(separator: ",")),
+                .init(name: "minutely_15", value: "rain"),
                 .init(name: "hourly", value: variables.joined(separator: ",")),
                 .init(name: "temperature_unit", value: "celsius"),
                 .init(name: "wind_speed_unit", value: "kmh"),
@@ -59,7 +61,32 @@ struct OpenMeteoClient: Sendable {
             ))
         }
         guard !hours.isEmpty else { throw ClientError.invalidForecast }
-        return WeatherForecast(city: city, timeZoneIdentifier: wire.timezone, fetchedAt: fetchedAt, hours: hours)
+        var result = WeatherForecast(city: city, timeZoneIdentifier: wire.timezone, fetchedAt: fetchedAt, hours: hours)
+        if let current = wire.current, let time = current["time"],
+           let temp = current["temperature_2m"], (-150...100).contains(temp),
+           let apparent = current["apparent_temperature"], (-150...100).contains(apparent),
+           let speed = current["wind_speed_10m"], (0...500).contains(speed),
+           let code = current["weather_code"].flatMap({ Int(exactly: $0) }) {
+            let date = Date(timeIntervalSince1970: time)
+            if (0..<OutfitSnapshot.observationLifetime).contains(fetchedAt.timeIntervalSince(date)) {
+                result.observation = WeatherHour(
+                    date: date, temperature: temp, apparentTemperature: apparent, windSpeed: speed,
+                    windGust: current["wind_gusts_10m"].flatMap { (0...600).contains($0) ? $0 : nil } ?? speed,
+                    rainChance: nil, rainAmount: current["rain"], uvIndex: current["uv_index"], conditionCode: code
+                )
+            }
+        }
+        if let minutes = wire.minutely_15 {
+            let intervals = zip(minutes.time, minutes.rain).compactMap { time, rain -> (Date, Bool)? in
+                guard let rain else { return nil }
+                // Open-Meteo accumulates rain over the preceding 15-minute interval.
+                let start = Date(timeIntervalSince1970: time - 900)
+                return (start, rain >= 0.1)
+            }
+            result.nextRain = WeatherForecast.upcomingRain(in: intervals, duration: 900, now: fetchedAt,
+                                                          alreadyWet: result.observation?.isRaining == true)
+        }
+        return result
     }
 
     private func get(host: String, path: String, query: [URLQueryItem]) async throws -> Data {
@@ -69,7 +96,7 @@ struct OpenMeteoClient: Sendable {
         components.path = path
         components.queryItems = query
         guard let url = components.url else { throw URLError(.badURL) }
-        let request = URLRequest(url: url, timeoutInterval: 12)
+        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
         let (data, response) = try await session.data(for: request)
         guard let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode) else {
             throw ClientError.unavailable
@@ -121,6 +148,23 @@ struct OpenMeteoClient: Sendable {
     private struct ForecastResponse: Decodable {
         let timezone: String
         let hourly: HourlyResponse
+        let current: [String: Double]?
+        let minutely_15: Minutes?
+
+        struct Minutes: Decodable {
+            let time: [Double]
+            let rain: [Double?]
+        }
+
+        enum CodingKeys: String, CodingKey { case timezone, hourly, current, minutely_15 }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            timezone = try container.decode(String.self, forKey: .timezone)
+            hourly = try container.decode(HourlyResponse.self, forKey: .hourly)
+            current = try? container.decode([String: Double?].self, forKey: .current).compactMapValues { $0 }
+            minutely_15 = try? container.decode(Minutes.self, forKey: .minutely_15)
+        }
     }
 
     private struct HourlyResponse: Decodable {

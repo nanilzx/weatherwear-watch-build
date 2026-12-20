@@ -124,6 +124,7 @@ struct WeatherHour: Codable, Equatable, Sendable {
     let conditionCode: Int?
 
     var condition: WeatherCondition { WeatherCondition(code: conditionCode) }
+    var isRaining: Bool { condition == .rain || condition == .storm || (rainAmount ?? 0) >= 0.1 }
 }
 
 struct WeatherForecast: Codable, Equatable, Sendable {
@@ -132,9 +133,31 @@ struct WeatherForecast: Codable, Equatable, Sendable {
     let city: WeatherCity
     let timeZoneIdentifier: String
     let fetchedAt: Date
-    let hours: [WeatherHour]
+    var hours: [WeatherHour]
     var source: WeatherSource? = nil
     var attributions: [String]? = nil
+
+    // Keep the provider's observation time separate from download and hourly forecast times.
+    var ruleBaseline: WeatherHour? = nil
+    var observation: WeatherHour? = nil
+    var nextRain: Date? = nil
+
+    // A wet interval already in progress is not a new rain onset.
+    static func upcomingRain(in intervals: [(Date, Bool)], duration: TimeInterval, now: Date,
+                             alreadyWet: Bool) -> Date? {
+        var wet = alreadyWet
+        for (date, rainy) in intervals.sorted(by: { $0.0 < $1.0 }) {
+            guard date.addingTimeInterval(duration) > now else { continue }
+            if date > now.addingTimeInterval(7200) { break }
+            if date <= now {
+                wet = wet || rainy
+            } else {
+                if rainy && !wet { return date }
+                wet = rainy
+            }
+        }
+        return nil
+    }
 
     var provider: WeatherSource { source ?? .openMeteo }
     var freshUntil: Date { fetchedAt.addingTimeInterval(Self.maximumAge) }
@@ -321,6 +344,14 @@ struct OutfitSnapshot: Codable, Equatable, Identifiable, Sendable {
             .compactMap { $0 }
     }
 
+    static let observationLifetime: TimeInterval = 30 * 60
+
+    func live(at date: Date, validUntil: Date?) -> Self? {
+        guard let validUntil, date < validUntil, (0..<Self.observationLifetime).contains(date.timeIntervalSince(hour.date))
+        else { return nil }
+        return self
+    }
+
     // Rolling forecasts may start at the next hour. Only the display may look ahead.
     static func forDisplay(in outlook: [Self], at date: Date, validUntil: Date?) -> Self? {
         guard let validUntil, date < validUntil else { return nil }
@@ -356,7 +387,7 @@ struct WeatherReminder: Codable, Equatable, Identifiable, Sendable {
     let actionIDs: [String]
     var triggerAt: Date
     let title: String
-    let body: String
+    var body: String
     var compactAction: String? = nil
     var watchCard: WatchNotificationCard? = nil
     var changeAt: Date? = nil
@@ -373,11 +404,10 @@ struct WeatherReminder: Codable, Equatable, Identifiable, Sendable {
     func hasUnhandledAction(in handledIDs: Set<String>) -> Bool {
         actionIDs.contains { action in
             if handledIDs.contains(action) { return false }
-            guard let changeAt else { return true }
-            let onset = Int(changeAt.timeIntervalSince1970)
-            let suffix = ".\(onset)"
-            guard action.hasSuffix(suffix) else { return true }
-            let key = action.dropLast(suffix.count)
+            guard changeAt != nil, let dot = action.lastIndex(of: "."),
+                  let onset = Int(action[action.index(after: dot)...]) else { return true }
+            let key = action[..<dot]
+            guard key.hasSuffix(".rain") || key.hasSuffix(".storm") || key.hasSuffix(".snow") else { return true }
             return !handledIDs.contains("\(key).\(onset - 3600)")
                 && !handledIDs.contains("\(key).\(onset - 7200)")
         }
@@ -391,6 +421,15 @@ struct WeatherReminder: Codable, Equatable, Identifiable, Sendable {
         var reminder = self
         reminder.triggerAt = retry
         return reminder
+    }
+
+    func markingOldForecast(fetchedAt: Date?) -> Self {
+        guard let fetchedAt, triggerAt.timeIntervalSince(fetchedAt) >= 6 * 3600 else { return self }
+        var copy = self
+        let note = "预报已超过 6 小时，请确认最新天气"
+        copy.body = note + "。 " + body
+        copy.watchCard?.freshnessWarning = note
+        return copy
     }
 
     var conciseBody: String {
@@ -415,6 +454,8 @@ struct ReminderPlan: Codable, Equatable, Sendable {
     var source: WeatherSource? = nil
     var attributions: [String]? = nil
     var todayPreparation: [WatchNotificationCard.Action]? = nil
+    var observation: OutfitSnapshot? = nil
+    var nextRain: Date? = nil
 
     static func empty(cityName: String?, at date: Date) -> Self {
         Self(
@@ -431,7 +472,25 @@ struct ReminderPlan: Codable, Equatable, Sendable {
     }
 
     func displaySnapshot(at date: Date) -> OutfitSnapshot? {
-        OutfitSnapshot.forDisplay(in: outlook, at: date, validUntil: validUntil)
+        if let live = observation?.live(at: date, validUntil: validUntil) { return live }
+        return OutfitSnapshot.forDisplay(in: outlook, at: date, validUntil: validUntil)
+    }
+
+    func freshness(at now: Date) -> String? {
+        guard let fetchedAt else { return nil }
+        guard let validUntil, now < validUntil else { return "预报已过期" }
+        if let live = observation?.live(at: now, validUntil: validUntil) {
+            return "实况 · \(WeatherDisplay.age(since: live.hour.date, at: now))"
+        }
+        let elapsed = now.timeIntervalSince(fetchedAt)
+        let warning = elapsed >= 21600 ? " · 数据过旧" : elapsed >= 10800 ? " · 请刷新" : elapsed >= 3600 ? " · 可能有变" : ""
+        return "预报 · \(WeatherDisplay.age(since: fetchedAt, at: now))\(warning)"
+    }
+
+    func rainHint(at now: Date) -> String? {
+        guard let nextRain, let fetchedAt, now.timeIntervalSince(fetchedAt) < 1800,
+              nextRain > now, nextRain.timeIntervalSince(now) <= 7200, nextRain < (validUntil ?? .distantPast) else { return nil }
+        return "约 \(Int(ceil(nextRain.timeIntervalSince(now) / 60))) 分钟后可能下雨"
     }
 
     func pending(at now: Date, handledIDs: Set<String> = []) -> [WeatherReminder] {
@@ -451,6 +510,12 @@ struct ReminderPlan: Codable, Equatable, Sendable {
 }
 
 enum WeatherDisplay {
+    static func age(since date: Date, at now: Date) -> String {
+        let minutes = max(0, Int(now.timeIntervalSince(date) / 60))
+        if minutes == 0 { return "刚刚更新" }
+        return minutes < 60 ? "\(minutes) 分钟前" : "\(minutes / 60) 小时前"
+    }
+
     static func calendar(in zone: TimeZone) -> Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone

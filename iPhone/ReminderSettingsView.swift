@@ -191,6 +191,17 @@ struct QWeatherSettingsView: View {
                         .font(.footnote)
                         .foregroundStyle(theme.secondary)
                 }
+                if store.qWeatherHost != nil {
+                    Toggle("允许配对手表独立查询和风天气", isOn: Binding(
+                        get: { store.watchCredentialID != nil },
+                        set: { store.shareWeatherWithWatch($0) }
+                    ))
+                    .phoneRow()
+                    .phonePanel(theme)
+                    Text("开启后请在手机附近打开手表 App。密钥通过配对连接传至手表钥匙串。关闭后，手表在收到新设置时删除密钥。独立查询会消耗接口额度。")
+                        .font(.footnote)
+                        .foregroundStyle(theme.secondary)
+                }
                 if store.qWeatherHost != nil || store.keychainUnavailable {
                     Button("移除和风配置", role: .destructive) { confirmRemoval = true }
                         .phoneRow()

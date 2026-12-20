@@ -123,7 +123,7 @@ struct TodayView: View {
             if !future.isEmpty { hourly(future, zone: zone) }
         }
         if let fetchedAt = plan.fetchedAt {
-            Text("\(WeatherDisplay.clock(fetchedAt, in: zone)) 更新")
+            Text("小时预报获取于 \(WeatherDisplay.clock(fetchedAt, in: zone))")
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(theme.secondary)
                 .frame(maxWidth: .infinity, alignment: .trailing)
@@ -189,7 +189,10 @@ struct TodayView: View {
                 }
             }
 
-            let tips = [sample.outfit.layer.pairing].compactMap { $0 } + sample.accessories
+            if let freshness = store.plan.freshness(at: now) {
+                Text(freshness).font(.caption.monospacedDigit())
+            }
+            let tips = [store.plan.rainHint(at: now), sample.outfit.layer.pairing].compactMap { $0 } + sample.accessories
             if !tips.isEmpty {
                 Text(tips.joined(separator: " · "))
                     .font(.footnote.weight(.semibold))
@@ -244,7 +247,7 @@ struct TodayView: View {
     @ViewBuilder
     private func metrics(_ hour: WeatherHour) -> some View {
         metric("风速", value: "\(Int(hour.windSpeed.rounded())) km/h", icon: "wind")
-        metric("降水", value: hour.rainChance.map { "\($0)%" } ?? "—", icon: "droplet")
+        metric("降水", value: hour.rainChance.map { "\($0)%" } ?? hour.rainAmount.map { String(format: "%.1f mm", $0) } ?? "—", icon: "droplet")
         metric("紫外线", value: hour.uvIndex.map { "\(Int($0.rounded()))" } ?? "—", icon: "sun")
     }
 

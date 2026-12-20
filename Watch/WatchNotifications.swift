@@ -79,7 +79,8 @@ final class WatchNotifications {
         var history = loadHistory()
         let now = Date.now
         history.recognizeDue(at: now)
-        let desired = access.canSchedule ? plan.pending(at: now, handledIDs: Set(history.handled.keys)) : []
+        let desired = access.canSchedule ? plan.pending(at: now, handledIDs: Set(history.handled.keys))
+            .map { $0.markingOldForecast(fetchedAt: plan.fetchedAt) } : []
         let desiredIDs = Set(desired.map(\.id))
         let obsolete = ReminderPlan.obsoleteNotificationIDs(pending.map(\.identifier), keeping: desiredIDs)
         if !obsolete.isEmpty { center.removePendingNotificationRequests(withIdentifiers: obsolete) }

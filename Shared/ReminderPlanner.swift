@@ -11,19 +11,24 @@ enum ReminderPlanner {
         let event: String
         var careSlot: Int? = nil
         var careCopy: CareCopy? = nil
+        var rainOnset: Date? = nil
+        var rainBucket: Date? = nil
+        var onset: Date { rainOnset ?? sample.hour.date }
 
         func actionID(on dayID: String) -> String {
             if let careSlot { return "\(dayID).care.\(careSlot)" }
             switch style {
             case .rain, .storm, .snow:
-                return "\(dayID).\(style.rawValue).\(Int(sample.hour.date.timeIntervalSince1970))"
+                // Keep one ID for each hourly bucket as short-range timings shift.
+                let bucket = Int((rainBucket ?? onset).timeIntervalSince1970)
+                return "\(dayID).\(style.rawValue).\(bucket)"
             default:
                 return "\(dayID).\(kind.rawValue)"
             }
         }
 
         func timing(in zone: TimeZone) -> String {
-            "\(WeatherDisplay.clock(sample.hour.date, in: zone)) \(event)"
+            "\(WeatherDisplay.clock(onset, in: zone)) \(event)"
         }
     }
 
@@ -44,6 +49,12 @@ enum ReminderPlanner {
             OutfitSnapshot(hour: hour, outfit: OutfitRules.advice(for: hour, warmth: preferences.warmth))
         }
 
+        var ruleSamples = samples
+        if let baseline = forecast.ruleBaseline,
+           now >= baseline.date, !samples.contains(where: { $0.hour.date == baseline.date }) {
+            ruleSamples.append(OutfitSnapshot(hour: baseline, outfit: OutfitRules.advice(for: baseline, warmth: preferences.warmth)))
+            ruleSamples.sort { $0.hour.date < $1.hour.date }
+        }
         let calendar = WeatherDisplay.calendar(in: zone)
         let today = calendar.startOfDay(for: now)
         var day = today
@@ -52,7 +63,7 @@ enum ReminderPlanner {
         var todayPreparation: [WatchNotificationCard.Action]?
         while day < validUntil {
             if let result = dayPlan(
-                on: day, calendar: calendar, forecast: forecast, samples: samples,
+                on: day, calendar: calendar, forecast: forecast, samples: ruleSamples,
                 preferences: preferences, now: now, validUntil: validUntil
             ) {
                 if day == today {
@@ -70,7 +81,10 @@ enum ReminderPlanner {
             fetchedAt: forecast.fetchedAt, validUntil: validUntil, todaySummary: todaySummary,
             outlook: samples.filter { $0.hour.date > now.addingTimeInterval(-3600) && $0.hour.date < validUntil },
             reminders: reminders.sorted { $0.triggerAt < $1.triggerAt },
-            source: forecast.source, attributions: forecast.attributions, todayPreparation: todayPreparation
+            source: forecast.source, attributions: forecast.attributions, todayPreparation: todayPreparation,
+            observation: forecast.observation.map {
+                OutfitSnapshot(hour: $0, outfit: OutfitRules.advice(for: $0, warmth: preferences.warmth))
+            }, nextRain: forecast.nextRain
         )
     }
 
@@ -86,17 +100,26 @@ enum ReminderPlanner {
               let close = calendar.date(bySettingHour: 23, minute: 0, second: 0, of: day) else { return nil }
 
         let available = samples.filter { $0.hour.date < validUntil }
-        let morningSample = available.last { sample in
+        var morningSample = available.last { sample in
             let distance = morning.timeIntervalSince(sample.hour.date)
             return distance >= 0 && distance < 3600
         }
+        if let live = forecast.observation, morning > now,
+           (0..<OutfitSnapshot.observationLifetime).contains(now.timeIntervalSince(live.date)),
+           calendar.isDate(morning, equalTo: now, toGranularity: .hour),
+           morningSample == nil || morningSample?.hour.date == forecast.ruleBaseline?.date {
+            morningSample = OutfitSnapshot(hour: live, outfit: OutfitRules.advice(for: live, warmth: preferences.warmth))
+        }
         let daytime = available.filter { $0.hour.date >= morning && $0.hour.date < close }
         // A morning packing suggestion compares with departure. A daytime alert needs a new onset.
-        let changes = changes(
+        var changes = changes(
             in: available, during: start..<close, now: now,
             warmth: preferences.warmth, calendar: calendar, city: forecast.city
         )
-        let atDeparture = changes.filter { $0.sample.hour.date.timeIntervalSince(morning) == 1800 }
+        if preferences.changesEnabled {
+            refineRain(&changes, forecast: forecast, available: available, calendar: calendar, window: start..<close, now: now, validUntil: validUntil)
+        }
+        let atDeparture = changes.filter { $0.onset.timeIntervalSince(morning) == 1800 }
         let report = morningSample.map {
             morningReport(start: $0, on: morning, daytime: daytime, atDeparture: atDeparture, calendar: calendar)
         }
@@ -123,6 +146,33 @@ enum ReminderPlanner {
         }
         let preparation = report?.card.actions ?? changes.compactMap { preparationAction($0, in: calendar.timeZone) }
         return (report?.summary, preparation, alerts)
+    }
+
+    private static func refineRain(
+        _ changes: inout [Change], forecast: WeatherForecast, available: [OutfitSnapshot],
+        calendar: Calendar, window: Range<Date>, now: Date, validUntil: Date
+    ) {
+        if let live = forecast.observation, live.isRaining,
+           (0..<OutfitSnapshot.observationLifetime).contains(now.timeIntervalSince(live.date)) {
+            changes.removeAll { $0.style == .rain && $0.onset.timeIntervalSince(now) <= 3600 }
+        }
+        guard let onset = forecast.nextRain, window.contains(onset), onset < validUntil,
+              onset > now, onset.timeIntervalSince(now) <= 7200, now.timeIntervalSince(forecast.fetchedAt) < 1800,
+              let sample = available.min(by: { abs($0.hour.date.timeIntervalSince(onset)) < abs($1.hour.date.timeIntervalSince(onset)) }),
+              abs(sample.hour.date.timeIntervalSince(onset)) <= 3600,
+              !changes.contains(where: { ($0.style == .storm || $0.style == .snow) && abs($0.onset.timeIntervalSince(onset)) <= 5400 })
+        else { return }
+        let nearby = changes.firstIndex { $0.kind == .rain && $0.style == .rain && abs($0.onset.timeIntervalSince(onset)) <= 5400 }
+        if let nearby {
+            let original = changes[nearby].onset
+            // Preserve a combined care alert and its single delivery.
+            guard !changes.contains(where: { $0.onset == original && $0.kind != .rain }) else { return }
+            changes.remove(at: nearby)
+        }
+        changes.append(Change(kind: .rain, style: .rain, sample: sample, title: "待会儿可能要下雨啦",
+                              message: "短时预报有雨，出门记得带把伞哦", action: "带伞哦",
+                              event: "前后可能下雨", rainOnset: onset, rainBucket: calendar.dateInterval(of: .hour, for: onset)?.start))
+        changes.sort { $0.onset < $1.onset }
     }
 
     private static func preparationAction(_ change: Change, in zone: TimeZone) -> WatchNotificationCard.Action? {
@@ -431,9 +481,14 @@ enum ReminderPlanner {
         }
 
         let departureStorm = atDeparture.first { $0.style == .storm }?.sample
+        let departureRain = atDeparture.first { $0.rainOnset != nil }
         let firstWet: OutfitSnapshot? = start.outfit.precipitation == .none
             ? daytime.first { $0.outfit.precipitation != .none } : start
-        if let wet = departureStorm ?? firstWet {
+        if let rain = departureRain, departureStorm == nil && firstWet == nil {
+            let timing = rain.timing(in: zone)
+            parts.append("\(timing)，记得带把伞哦")
+            actions.append(.init(icon: .umbrella, title: "带伞哦", timing: timing))
+        } else if let wet = departureStorm ?? firstWet {
             let when = wet.hour.date <= morning ? "出门时" : "\(WeatherDisplay.clock(wet.hour.date, in: zone)) 前后"
             let timing: String
             if wet.hour.condition == .storm {
@@ -506,7 +561,7 @@ enum ReminderPlanner {
     }
 
     private static func daytimeAlerts(_ changes: [Change], dayID: String, zone: TimeZone, now: Date) -> [WeatherReminder] {
-        let groups = Dictionary(grouping: changes, by: { $0.sample.hour.date })
+        let groups = Dictionary(grouping: changes, by: { $0.onset })
         return groups.keys.sorted().compactMap { onset in
             let triggerAt = onset.addingTimeInterval(-30 * 60)
             guard let group = groups[onset], let first = group.first else { return nil }
@@ -561,7 +616,7 @@ enum ReminderPlanner {
         case .snow:
             secondaryDetail = "路上慢点走哦"
         case .rain:
-            let chance = hour.rainChance.map { "降雨概率 \($0)%" }
+            let chance = first.rainOnset != nil ? "短时降水预报" : hour.rainChance.map { "降雨概率 \($0)%" }
             secondaryDetail = first.sample.outfit.coldRain
                 ? [chance, "外层防风防水"].compactMap { $0 }.joined(separator: " · ") : chance
         case .sun:

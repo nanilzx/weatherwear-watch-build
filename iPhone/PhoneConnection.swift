@@ -28,7 +28,9 @@ final class PhoneConnection: NSObject, WCSessionDelegate {
     }
 
     @MainActor var onStatus: ((Status) -> Void)?
-    @MainActor private var latestPlan: ReminderPlan?
+    @MainActor var onWeather: ((WeatherTransfer) -> Void)?
+    @MainActor var credentials: ((UUID) -> Data?)?
+    @MainActor private var latest: WeatherTransfer?
     @MainActor private var started = false
 
     @MainActor
@@ -45,8 +47,8 @@ final class PhoneConnection: NSObject, WCSessionDelegate {
     }
 
     @MainActor
-    func publish(_ plan: ReminderPlan) {
-        latestPlan = plan
+    func publish(_ transfer: WeatherTransfer) {
+        latest = transfer
         sendLatest()
     }
 
@@ -66,14 +68,13 @@ final class PhoneConnection: NSObject, WCSessionDelegate {
             onStatus?(.needsWatchApp)
             return
         }
-        guard let latestPlan else {
+        guard let latest else {
             onStatus?(.ready)
             return
         }
 
         do {
-            let data = try JSONEncoder().encode(latestPlan)
-            try session.updateApplicationContext([ReminderPlan.contextKey: data])
+            try session.updateApplicationContext([WeatherTransfer.contextKey: latest.encoded()])
             onStatus?(.submitted)
         } catch {
             onStatus?(.retry)
@@ -84,7 +85,34 @@ final class PhoneConnection: NSObject, WCSessionDelegate {
         let failed = error != nil
         Task { @MainActor [weak self] in
             if failed { self?.onStatus?(.retry) }
-            else { self?.sendLatest() }
+            else {
+                self?.readWeather()
+                self?.sendLatest()
+            }
+        }
+    }
+
+    @MainActor
+    private func readWeather() {
+        guard let data = WCSession.default.receivedApplicationContext[WeatherTransfer.contextKey] as? Data,
+              let transfer = WeatherTransfer.decode(data) else { return }
+        onWeather?(transfer)
+    }
+
+    func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
+        Task { @MainActor [weak self] in self?.readWeather() }
+    }
+
+    // Credentials only travel in an interactive reply to this paired Watch, never in a cached context.
+    func session(_ session: WCSession, didReceiveMessage message: [String: Any],
+                 replyHandler: @escaping ([String: Any]) -> Void) {
+        guard let raw = message[WeatherTransfer.credentialRequest] as? String, let id = UUID(uuidString: raw) else {
+            replyHandler([:])
+            return
+        }
+        Task { @MainActor [weak self] in
+            guard let data = self?.credentials?(id) else { replyHandler([:]); return }
+            replyHandler([WeatherTransfer.credentialRequest: data])
         }
     }
 

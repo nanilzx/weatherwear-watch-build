@@ -73,6 +73,8 @@ struct WatchWidgetSnapshot: Codable, Equatable, Sendable {
     let expiresAt: Date?
     let outfits: [OutfitSnapshot]
     let scheduled: [WeatherReminder]
+    private var observation: OutfitSnapshot?
+    private var fetchedAt: Date?
     private var qWeatherAttributions: [String]? = nil
 
     init(plan: ReminderPlan, scheduled: [WeatherReminder]) {
@@ -80,6 +82,8 @@ struct WatchWidgetSnapshot: Codable, Equatable, Sendable {
         timeZoneIdentifier = plan.timeZoneIdentifier
         expiresAt = plan.validUntil
         outfits = plan.outlook
+        observation = plan.observation
+        fetchedAt = plan.fetchedAt
         self.scheduled = scheduled
         if plan.source == .qWeather { qWeatherAttributions = plan.attributions ?? [] }
     }
@@ -97,11 +101,20 @@ struct WatchWidgetSnapshot: Codable, Equatable, Sendable {
             )
         }
 
-        let outfit = OutfitSnapshot.forDisplay(in: outfits, at: date, validUntil: expiresAt)
+        let live = observation?.live(at: date, validUntil: expiresAt)
+        let outfit = live ?? OutfitSnapshot.forDisplay(in: outfits, at: date, validUntil: expiresAt)
         let next = scheduled
             .filter { $0.triggerAt > date && $0.triggerAt < expiresAt }
             .min { $0.triggerAt < $1.triggerAt }
         let zone = timeZoneIdentifier.flatMap { TimeZone(identifier: $0) } ?? .current
+        let age = date.timeIntervalSince(fetchedAt ?? date)
+        var label = outfit?.forecastLabel(at: date, in: zone)
+        if age >= 3600 {
+            let warning = age >= 21600 ? "预报过旧" : "\(Int(age / 3600))小时前预报"
+            label = label.map { "\($0) · \(warning)" } ?? warning
+        }
+        else if live != nil { label = "实况" }
+        else if observation != nil && label == nil { label = "小时预报" }
         return WatchWidgetCard(
             symbol: outfit == nil ? "clock" : "tshirt", title: outfit?.outfit.compactClothing ?? "暂无小时建议",
             time: next.map { WeatherDisplay.upcoming($0.triggerAt, in: zone, now: date) },
@@ -114,7 +127,7 @@ struct WatchWidgetSnapshot: Codable, Equatable, Sendable {
                 return .init(condition: $0.hour.condition, localHour: hour)
             } ?? .unavailable,
             advice: outfit.map { Self.advice(for: $0) } ?? "在 iPhone 刷新天气",
-            forecastLabel: outfit?.forecastLabel(at: date, in: zone)
+            forecastLabel: label
         )
     }
 
@@ -145,6 +158,16 @@ struct WatchWidgetSnapshot: Codable, Equatable, Sendable {
         let relevant = (forecastDates + reminderDates)
             .filter { start < $0 && $0 < expiresAt }
         var changes = Set(relevant)
+        if let observation {
+            let expiry = observation.hour.date.addingTimeInterval(OutfitSnapshot.observationLifetime)
+            if start < expiry && expiry < expiresAt { changes.insert(expiry) }
+        }
+        if let fetchedAt, !outfits.isEmpty {
+            for hours in 1...6 {
+                let threshold = fetchedAt.addingTimeInterval(Double(hours * 3600))
+                if start < threshold && threshold < expiresAt { changes.insert(threshold) }
+            }
+        }
         changes.insert(start)
         changes.insert(expiresAt)
         return changes.sorted()

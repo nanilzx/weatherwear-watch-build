@@ -84,6 +84,9 @@ struct WatchNotificationCardView: View {
                     .font(.system(size: labelSize * textScale).monospacedDigit())
                     .foregroundStyle(.white.opacity(0.92))
             }
+            if let warning = card.freshnessWarning {
+                Text(warning).font(.caption2).foregroundStyle(.yellow)
+            }
             if !card.actions.isEmpty {
                 Rectangle().fill(.white.opacity(0.22)).frame(height: 1)
                     .padding(.vertical, 2)

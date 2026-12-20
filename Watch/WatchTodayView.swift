@@ -11,7 +11,8 @@ struct WatchTodayView: View {
                 TimelineView(.everyMinute) { context in
                     WatchTodayContent(
                         plan: store.plan, status: store.notificationStatus, now: context.date,
-                        testMessage: store.testMessage,
+                        testMessage: store.testMessage, refreshing: store.isRefreshing, refreshMessage: store.refreshMessage,
+                        refreshWeather: { Task { await store.refresh(force: true) } },
                         enableNotifications: { Task { await store.enableNotifications() } },
                         sendTestNotification: { Task { await store.testNotification() } }
                     )
@@ -29,6 +30,9 @@ struct WatchTodayContent: View {
     let status: WatchNotificationStatus
     let now: Date
     var testMessage: String?
+    var refreshing = false
+    var refreshMessage: String?
+    var refreshWeather: (() -> Void)? = nil
     let enableNotifications: () -> Void
     let sendTestNotification: () -> Void
     @State private var showSchedule = false
@@ -55,6 +59,13 @@ struct WatchTodayContent: View {
                         .foregroundStyle(.white.opacity(0.92))
                 }
                 .watchCardSurface(WatchCardPalette.unavailable.background)
+            }
+            if let refreshWeather {
+                controlButton(refreshing ? "正在更新…" : "刷新天气", tint: buttonTint, action: refreshWeather)
+                    .disabled(refreshing)
+            }
+            if let refreshMessage {
+                Text(refreshMessage).font(.caption2).foregroundStyle(.secondary)
             }
             reminderControls(pending: pending)
             if status.hadError {
@@ -93,6 +104,12 @@ struct WatchTodayContent: View {
             Text(current.feelsLikeDetail)
                 .font(.caption2.monospacedDigit())
                 .foregroundStyle(.white.opacity(0.92))
+            if let rain = plan.rainHint(at: now) {
+                Text(rain).font(.caption2.weight(.semibold))
+            }
+            if let freshness = plan.freshness(at: now) {
+                Text(freshness).font(.caption2.monospacedDigit()).foregroundStyle(.white.opacity(0.9))
+            }
             if !current.accessories.isEmpty {
                 Text(current.accessories.joined(separator: " · "))
                     .font(.caption2.weight(.medium))

@@ -17,6 +17,7 @@ final class PhoneStore: ObservableObject {
     @Published private(set) var locationError: PhoneLocationError?
     @Published private(set) var refreshError: String?
     @Published private(set) var qWeatherHost: String?
+    @Published private(set) var watchCredentialID: UUID?
     @Published private(set) var keychainUnavailable = false
     @Published private(set) var watchStatus: PhoneConnection.Status = .connecting
     @Published var preferences: ReminderPreferences {
@@ -53,6 +54,7 @@ final class PhoneStore: ObservableObject {
         let preferences = Self.read(ReminderPreferences.self, key: "reminderPreferences", from: defaults) ?? .init()
         self.location = location
         self.preferences = preferences
+        watchCredentialID = defaults.string(forKey: "watchCredentialID").flatMap(UUID.init(uuidString:))
         plan = .empty(cityName: location.city?.displayName, at: .now)
         let source: WeatherSource?
         do {
@@ -63,8 +65,14 @@ final class PhoneStore: ObservableObject {
             source = nil
         }
         if let city = location.city, let cached,
-           Self.matches(cached, city: city), source == nil || cached.provider == source {
+           city.matches(cached.city, provider: cached.provider), source == nil || cached.provider == source {
             forecast = cached
+        }
+        connection.onWeather = { [weak self] in self?.acceptWatch($0) }
+        connection.credentials = { [weak self] id in
+            guard let self, self.watchCredentialID == id, let credentials = try? QWeatherKeychain.load(),
+                  self.qWeatherHost == credentials.host else { return nil }
+            return try? JSONEncoder().encode(credentials)
         }
         connection.onStatus = { [weak self] in self?.watchStatus = $0 }
         rebuildPlan()
@@ -157,10 +165,8 @@ final class PhoneStore: ObservableObject {
                 if issue == .permission {
                     next.fallBackToManual()
                     adopt(next)
-                } else if location.usesCurrentLocation {
-                    rebuildPlan()
-                    return
                 }
+                // A temporary GPS failure still permits refreshing the last known city.
             }
             isLocating = false
             scheduleBackgroundRefresh()
@@ -198,7 +204,8 @@ final class PhoneStore: ObservableObject {
                 incoming = try await client.forecast(for: city)
             }
             guard activeRequestID == requestID, !Task.isCancelled else { return }
-            let updated = keepingEarlierHours(in: incoming)
+            guard incoming.fetchedAt > (forecast?.fetchedAt ?? .distantPast) else { return }
+            let updated = incoming.mergingHistory(from: forecast)
             forecast = updated
             save(updated, key: "latestForecast")
             rebuildPlan()
@@ -236,7 +243,7 @@ final class PhoneStore: ObservableObject {
     }
 
     func scheduleBackgroundRefresh() {
-        guard city != nil, preferences.hasReminders else {
+        guard city != nil else {
             BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.refreshIdentifier)
             return
         }
@@ -261,7 +268,15 @@ final class PhoneStore: ObservableObject {
         configurationChanged(host: nil)
     }
 
+    func shareWeatherWithWatch(_ enabled: Bool) {
+        watchCredentialID = enabled && qWeatherHost != nil ? UUID() : nil
+        defaults.set(watchCredentialID?.uuidString, forKey: "watchCredentialID")
+        rebuildPlan()
+    }
+
     private func configurationChanged(host: String?) {
+        watchCredentialID = nil
+        defaults.removeObject(forKey: "watchCredentialID")
         cancelRefresh()
         qWeatherHost = host
         keychainUnavailable = false
@@ -276,30 +291,26 @@ final class PhoneStore: ObservableObject {
         guard location != next else { return }
         location = next
         save(next, key: "forecastLocation")
-        if let forecast, let city = next.city, Self.matches(forecast, city: city) { return }
+        if let forecast, let city = next.city, city.matches(forecast.city, provider: forecast.provider) { return }
         clearForecast()
         rebuildPlan()
     }
 
-    private static func matches(_ forecast: WeatherForecast, city: WeatherCity) -> Bool {
-        forecast.city.id == city.id && forecast.city.displayName == city.displayName
-            && (forecast.provider != .qWeather || QWeatherClient.grid(for: forecast.city) == QWeatherClient.grid(for: city))
+    private var configuration: WeatherConfiguration {
+        WeatherConfiguration(city: city, source: qWeatherHost == nil ? .openMeteo : .qWeather,
+                             preferences: preferences, credentialID: watchCredentialID)
     }
 
-    private func keepingEarlierHours(in updated: WeatherForecast) -> WeatherForecast {
-        guard updated.provider == .qWeather, let forecast, forecast.provider == updated.provider,
-              Self.matches(forecast, city: updated.city), forecast.freshUntil > updated.fetchedAt,
-              forecast.timeZoneIdentifier == updated.timeZoneIdentifier,
-              let first = updated.hours.first, let zone = TimeZone(identifier: updated.timeZoneIdentifier) else {
-            return updated
-        }
-        let today = WeatherDisplay.calendar(in: zone).startOfDay(for: updated.fetchedAt)
-        let earlier = forecast.hours.filter { $0.date >= today && $0.date < first.date && $0.date <= updated.fetchedAt }
-        guard !earlier.isEmpty else { return updated }
-        return WeatherForecast(
-            city: updated.city, timeZoneIdentifier: updated.timeZoneIdentifier, fetchedAt: updated.fetchedAt,
-            hours: earlier + updated.hours, source: updated.source, attributions: updated.attributions
-        )
+    private func acceptWatch(_ transfer: WeatherTransfer) {
+        guard !keychainUnavailable, let incoming = transfer.forecast,
+              transfer.configuration.credentialID == watchCredentialID, configuration.accepts(incoming),
+              incoming.fetchedAt <= Date.now.addingTimeInterval(60), incoming.freshUntil > .now,
+              incoming.fetchedAt > (forecast?.fetchedAt ?? .distantPast) else { return }
+        let updated = incoming.mergingHistory(from: forecast)
+        forecast = updated
+        save(updated, key: "latestForecast")
+        refreshError = nil
+        rebuildPlan()
     }
 
     private func cancelRefresh() {
@@ -320,7 +331,9 @@ final class PhoneStore: ObservableObject {
         let now = Date.now
         plan = forecast.map { ReminderPlanner.plan(for: $0, preferences: preferences, now: now) }
             ?? .empty(cityName: city?.displayName, at: now)
-        connection.publish(plan)
+        if !keychainUnavailable {
+            connection.publish(WeatherTransfer(configuration: configuration, issuedAt: now, forecast: forecast))
+        }
     }
 
     private func save<Value: Encodable>(_ value: Value, key: String) {

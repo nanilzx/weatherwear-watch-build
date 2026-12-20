@@ -25,6 +25,7 @@ struct WatchNotificationCard: Codable, Equatable, Sendable {
     var narrowTitle: String? = nil
     var careForecast: String? = nil
     var narrowDetail: String? = nil
+    var freshnessWarning: String? = nil
 
     var snowAlertSymbol: String? {
         // In a combined alert the primary style may be wind or cold.

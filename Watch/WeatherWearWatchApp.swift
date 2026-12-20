@@ -9,10 +9,13 @@ struct WeatherWearWatchApp: App {
     var body: some Scene {
         WindowGroup {
             WatchTodayView(store: store)
-                .task { store.start() }
-                .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { store.start() }
+                .onChange(of: scenePhase, initial: true) { _, phase in
+                    if phase == .active { Task { await store.foreground() } }
+                    else if phase == .background { store.leaveForeground() }
                 }
+        }
+        .backgroundTask(.appRefresh) { _ in
+            await store.backgroundRefresh()
         }
         .backgroundTask(.watchConnectivity) {
             await store.receiveInBackground()

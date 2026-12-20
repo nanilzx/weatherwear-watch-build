@@ -60,6 +60,19 @@ struct QWeatherClient: Sendable {
         guard let url = Self.forecastURL(host: credentials.host, city: city) else {
             throw QWeatherError.requestRejected
         }
+        async let current = try? Self.current(for: city, credentials: credentials)
+        async let rain = try? Self.rain(for: city, credentials: credentials)
+        let hourly = try await Self.get(url, credentials: credentials)
+        var forecast = try Self.decodeForecast(hourly, city: city, fetchedAt: .now)
+        forecast.observation = await current
+        if let data = await rain {
+            forecast.nextRain = Self.decodeRain(data, at: .now, alreadyWet: forecast.observation?.isRaining == true)
+        }
+        try Task.checkCancellation()
+        return forecast
+    }
+
+    private static func get(_ url: URL, credentials: QWeatherCredentials) async throws -> Data {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
         request.setValue(credentials.key, forHTTPHeaderField: "X-QW-Api-Key")
 
@@ -73,7 +86,7 @@ struct QWeatherClient: Sendable {
         try Task.checkCancellation()
         guard let status = (response as? HTTPURLResponse)?.statusCode else { throw QWeatherError.unavailable }
         switch status {
-        case 200: return try Self.decodeForecast(data, city: city, fetchedAt: .now)
+        case 200: return data
         case 401, 403: throw QWeatherError.authorization
         case 400, 404: throw QWeatherError.requestRejected
         case 429: throw QWeatherError.rateLimit
@@ -96,6 +109,55 @@ struct QWeatherClient: Sendable {
         return components.url
     }
 
+    static func currentURL(host: String, city: WeatherCity) -> URL? {
+        guard let host = QWeatherCredentials.canonicalHost(host), let grid = grid(for: city) else { return nil }
+        return URL(string: "https://\(host)/weather/v1/current/\(grid)?localTime=true&lang=zh")
+    }
+
+    private static func current(for city: WeatherCity, credentials: QWeatherCredentials) async throws -> WeatherHour? {
+        guard let url = currentURL(host: credentials.host, city: city) else { return nil }
+        let data = try await get(url, credentials: credentials)
+        return decodeCurrent(data, at: .now)
+    }
+
+    static func decodeCurrent(_ data: Data, at now: Date) -> WeatherHour? {
+        guard let value = try? JSONDecoder().decode(Hour.self, from: data),
+              let raw = value.validTime, let (time, _) = ForecastClock().parse(raw),
+              (0..<OutfitSnapshot.observationLifetime).contains(now.timeIntervalSince(time)),
+              let hour = sample(value, at: time), hour.conditionCode != nil else { return nil }
+        return hour
+    }
+
+    static func rainURL(host: String, city: WeatherCity) -> URL? {
+        guard city.isInMainlandChina, let host = QWeatherCredentials.canonicalHost(host),
+              let grid = grid(for: city) else { return nil }
+        let location = grid.split(separator: "/").reversed().joined(separator: ",")
+        return URL(string: "https://\(host)/v7/minutely/5m?location=\(location)&lang=zh")
+    }
+
+    private static func rain(for city: WeatherCity, credentials: QWeatherCredentials) async throws -> Data? {
+        guard let url = rainURL(host: credentials.host, city: city) else { return nil }
+        return try await get(url, credentials: credentials)
+    }
+
+    static func decodeRain(_ data: Data, at now: Date, alreadyWet: Bool = false) -> Date? {
+        struct Report: Decodable {
+            struct Row: Decodable { let fxTime, precip, type: String }
+            let code, updateTime: String
+            let minutely: [Row]
+        }
+        let clock = ForecastClock()
+        guard let report = try? JSONDecoder().decode(Report.self, from: data), report.code == "200",
+              let (updated, _) = clock.parse(report.updateTime), (0..<1800).contains(now.timeIntervalSince(updated))
+        else { return nil }
+        let intervals = report.minutely.compactMap { row -> (Date, Bool)? in
+            guard let amount = Double(row.precip), amount.isFinite, amount >= 0,
+                  let (date, _) = clock.parse(row.fxTime) else { return nil }
+            return (date, row.type == "rain" && amount > 0)
+        }
+        return WeatherForecast.upcomingRain(in: intervals, duration: 300, now: now, alreadyWet: alreadyWet)
+    }
+
     static func grid(for city: WeatherCity) -> String? {
         guard (-90...90).contains(city.latitude), (-180...180).contains(city.longitude) else { return nil }
         let (latitude, longitude) = coordinates(for: city)
@@ -113,21 +175,7 @@ struct QWeatherClient: Sendable {
         var seenDates: Set<Date> = []
         let samples = response.hours.compactMap { value -> (hour: WeatherHour, offset: Int)? in
             guard let rawTime = value.forecastTime, let (date, offset) = clock.parse(rawTime),
-                  let temperature = value.temperature?.value(in: "°C"), (-150...100).contains(temperature),
-                  let feelsLike = value.feelsLike?.value(in: "°C"), (-150...100).contains(feelsLike),
-                  let speed = value.wind?.speed?.value(in: "m/s").map({ $0 * 3.6 }), (0...500).contains(speed),
-                  seenDates.insert(date).inserted else { return nil }
-            let gust = value.windGust?.value(in: "m/s").map { $0 * 3.6 }
-            let amount = value.precipitation?.amount?.value(in: "mm")
-            let probability = value.precipitation?.probability
-            let hour = WeatherHour(
-                date: date, temperature: temperature, apparentTemperature: feelsLike,
-                windSpeed: speed, windGust: gust.flatMap { (0...600).contains($0) ? $0 : nil } ?? speed,
-                rainChance: probability.flatMap { (0...1).contains($0) ? Int(($0 * 100).rounded()) : nil },
-                rainAmount: amount.flatMap { $0 >= 0 ? $0 : nil },
-                uvIndex: value.uvIndex.flatMap { (0...15).contains($0) ? $0 : nil },
-                conditionCode: conditionCode(value.condition?.code, precipitation: value.precipitation?.type)
-            )
+                  let hour = sample(value, at: date), seenDates.insert(date).inserted else { return nil }
             return (hour, offset)
         }.sorted { $0.hour.date < $1.hour.date }
         guard let first = samples.first,
@@ -137,6 +185,23 @@ struct QWeatherClient: Sendable {
         return WeatherForecast(
             city: city, timeZoneIdentifier: zone.identifier, fetchedAt: fetchedAt, hours: samples.map(\.hour),
             source: .qWeather, attributions: response.metadata?.attributions
+        )
+    }
+
+    private static func sample(_ value: Hour, at date: Date) -> WeatherHour? {
+        guard let temperature = value.temperature?.value(in: "°C"), (-150...100).contains(temperature),
+              let feelsLike = value.feelsLike?.value(in: "°C"), (-150...100).contains(feelsLike),
+              let speed = value.wind?.speed?.value(in: "m/s").map({ $0 * 3.6 }), (0...500).contains(speed) else { return nil }
+        let gust = value.windGust?.value(in: "m/s").map { $0 * 3.6 }
+        let amount = value.precipitation?.amount?.value(in: "mm")
+        let probability = value.precipitation?.probability
+        return WeatherHour(
+            date: date, temperature: temperature, apparentTemperature: feelsLike,
+            windSpeed: speed, windGust: gust.flatMap { (0...600).contains($0) ? $0 : nil } ?? speed,
+            rainChance: probability.flatMap { (0...1).contains($0) ? Int(($0 * 100).rounded()) : nil },
+            rainAmount: amount.flatMap { $0 >= 0 ? $0 : nil },
+            uvIndex: value.uvIndex.flatMap { (0...15).contains($0) ? $0 : nil },
+            conditionCode: conditionCode(value.condition?.code, precipitation: value.precipitation?.type)
         )
     }
 
@@ -260,6 +325,7 @@ struct QWeatherClient: Sendable {
         }
 
         let forecastTime: String?
+        let validTime: String?
         let condition: Condition?
         let temperature: Quantity?
         let feelsLike: Quantity?

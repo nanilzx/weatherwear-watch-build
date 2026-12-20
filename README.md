@@ -1,6 +1,6 @@
 # 带件衣
 
-带件衣是一个 SwiftUI 穿衣提醒工具。iPhone 根据当前位置或手动选择的地点读取逐小时预报并生成计划，配对的 Apple Watch 在本机发出提醒。
+带件衣是一个 SwiftUI 穿衣提醒工具。在 iPhone 选择预报地点并同步后，Apple Watch 可以自行联网获取天气、计算穿衣建议和安排本地提醒。
 
 - 默认每天当地时间 07:30，手表提醒早上怎么穿、晚些时候要不要带外套和雨具。
 - 按预报地点当地时间，手表通常提前 30 分钟提醒 08:00 至 22:00 的变化。同一小时的变化合并发送，与晨报同时触发时一起告知。若刷新预报或同步到手表时已经错过提醒时间，但离变化还有超过 5 秒，手表会尽快补排。晨报和已经开始的变化不补发。
@@ -15,7 +15,7 @@
 
 ## 穿衣建议
 
-用逐小时体感温度选衣物。怕冷按低 4°C、怕热按高 3°C 推荐，显示的体感温度保持预报原值。降温通知沿用上面的独立门槛。下表每档从下限开始生效。
+当前穿衣建议优先采用实况体感温度，未来穿衣建议使用逐小时预报。怕冷按低 4°C、怕热按高 3°C 推荐，显示的体感温度保持预报原值。降温通知沿用上面的独立门槛。下表每档从下限开始生效。
 
 | 温度 | 低于 0°C | 0°C 起 | 5°C 起 | 8°C 起 | 12°C 起 | 15°C 起 | 18°C 起 | 22°C 起 | 26°C 起 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -35,7 +35,9 @@
 
 在 iPhone 的「设置 → 天气来源 → 和风天气」中填写专属 API Host 和 API Key，然后点「保存并更新预报」。专属 Host 可在和风天气控制台的「设置」找到。两项保存在此 iPhone 的钥匙串里。配置前以及移除配置后，预报使用 Open-Meteo。 [和风天气开发配置](https://dev.qweather.com/docs/configuration/) · [查找专属 API Host](https://dev.qweather.com/docs/configuration/api-host/)
 
-配置后，带件衣使用和风天气坐标版小时预报，向专属 Host 请求 48 小时的当地预报。请求只包含预报所需的两位小数坐标，API Key 通过 HTTPS 请求标头发送。和风风速与阵风的 m/s 转为提醒规则所用的 km/h，降水概率转换为百分比，温度使用 °C，累计降水量使用 mm。 [和风小时天气预报](https://dev.qweather.com/docs/api/weather/weather-hourly-forecast/) · [和风单位](https://dev.qweather.com/docs/resource/unit/)
+想让手表独立查询和风天气，请开启「允许配对手表独立查询和风天气」，靠近 iPhone 并打开两端 App。密钥通过配对连接单独传输，存入手表钥匙串。关闭授权后，手表收到新设置时会移除密钥。重新保存密钥后需重新授权。未开启时，手表只接收手机同步的和风天气。
+
+每次和风刷新会向专属 Host 请求实况和 48 小时预报，中国大陆地点还会请求 5 分钟降水预报。两端独立请求均会消耗和风接口额度。请求只包含预报所需的两位小数坐标，API Key 通过 HTTPS 请求标头发送。和风风速与阵风的 m/s 转为提醒规则所用的 km/h，降水概率转换为百分比，温度使用 °C，累计降水量使用 mm。 [和风小时天气预报](https://dev.qweather.com/docs/api/weather/weather-hourly-forecast/) · [和风单位](https://dev.qweather.com/docs/resource/unit/)
 
 ## 用 WatchBridge 签名安装
 
@@ -53,11 +55,13 @@ GitHub Actions 的 `weatherwear-watchbridge-ipa` 产物提供该 IPA。在 Mac �
 
 ## 预报更新
 
-首页、手表和小组件优先显示当前小时的穿衣建议。若逐小时预报从下一个时段开始，卡片会展示最近一条有效预报，标明当地时间，例如「13:00 预报」。到达该时段后自动切回当前小时。这个显示规则不改变天气提醒的触发时间，也不增加 API 请求。
+首页、手表和小组件优先显示天气源最近 30 分钟内的当前天气。Open-Meteo 的当前天气来自模型估算。实况缺失或过期时改用小时预报，若只剩未来时段会标注「13:00 预报」等当地时间。短时降水可用时会提示未来两小时的预计降雨时间，Open-Meteo 的时间分辨率为 15 分钟。短时预报或实况不可用时仍保留小时预报。
 
-计划在一次有效预报内滚动安排，最长覆盖预报获取后 36 小时。选定地点后，iPhone App 在前台每 5 分钟自动请求一次预报。下拉刷新、切换地点和变更天气来源时会立即请求。使用当前位置时，打开 iPhone App 或下拉刷新会重新定位。能反查市区时，地点显示为「深圳 · 光明区」等格式。拒绝定位后可继续用上次手动选的地点，也可在地点列表里重新选择。定位暂时失败时，App 会显示提示并保留仍有效的上次预报。
+两端显示更新时间，预报取得满 1、3、6 小时分别提示可能有变、建议刷新、数据过旧。预计送达时预报达到 6 小时的提醒也会标注。预报最多使用 36 小时，超期停止展示穿衣建议和安排提醒。
 
-定时刷新使用手动地点，或在定位权限有效时使用最近一次确定的位置。启用提醒时，App 按 5 分钟间隔申请后台刷新，实际执行时机由 iOS 决定。地点变化后，iPhone 提交新计划，手表收到后撤下旧地点的待发提醒并按新预报排程。同步取决于配对设备何时收到数据。 [Apple 后台刷新](https://developer.apple.com/documentation/backgroundtasks/bgtaskrequest/earliestbegindate) · [Apple Watch Connectivity](https://developer.apple.com/documentation/watchconnectivity/transferring-data-with-watch-connectivity)
+iPhone 前台按 5 分钟间隔刷新，选定地点后也会申请后台刷新。使用当前位置时，打开手机 App 或下拉刷新会重新定位，暂时无法定位时沿用上次地点并显示提示。手表使用手机最近同步的位置，跨城后需用手机更新地点。手机决定地点、天气源和提醒偏好，两端只接受同地点、同来源且更新的天气。
+
+打开手表 App 时会检查天气，也可点击「刷新天气」。手表向系统申请约 30 分钟后刷新。实际执行由 iOS 和 watchOS 决定，低电量、后台刷新设置和网络状况都会影响更新。 [Apple 后台刷新](https://developer.apple.com/documentation/backgroundtasks/bgtaskrequest/earliestbegindate) · [Apple Watch Connectivity](https://developer.apple.com/documentation/watchconnectivity/transferring-data-with-watch-connectivity)
 
 ## 验证
 
