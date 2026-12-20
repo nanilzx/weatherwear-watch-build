@@ -184,6 +184,15 @@ final class LiveWeatherTests: XCTestCase {
         XCTAssertFalse(plan(weather).reminders.contains { $0.kind == .rain })
     }
 
+    func testOngoingRainKeepsTheCoolingReminder() throws {
+        var weather = forecast([hour(0, 16), hour(3600, 10, code: 61)])
+        weather.observation = hour(-60, 16, code: 61)
+        let reminders = plan(weather).reminders
+        XCTAssertEqual(reminders.map(\.kind), [.layer])
+        XCTAssertEqual(reminders.first?.changeAt, time(3600))
+        XCTAssertEqual(reminders.first?.actionIDs.count, 1)
+    }
+
     func testMinuteRainCrossingHourBoundaryDoesNotAlertTwice() throws {
         var weather = forecast([hour(0), hour(3600), hour(7200)])
         weather.nextRain = time(3300)

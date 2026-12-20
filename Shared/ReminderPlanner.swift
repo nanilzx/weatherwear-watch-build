@@ -154,7 +154,7 @@ enum ReminderPlanner {
     ) {
         if let live = forecast.observation, live.isRaining,
            (0..<OutfitSnapshot.observationLifetime).contains(now.timeIntervalSince(live.date)) {
-            changes.removeAll { $0.style == .rain && $0.onset.timeIntervalSince(now) <= 3600 }
+            changes.removeAll { $0.kind == .rain && $0.style == .rain && $0.onset.timeIntervalSince(now) <= 3600 }
         }
         guard let onset = forecast.nextRain, window.contains(onset), onset < validUntil,
               onset > now, onset.timeIntervalSince(now) <= 7200, now.timeIntervalSince(forecast.fetchedAt) < 1800,
