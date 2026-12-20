@@ -4,9 +4,9 @@ import Foundation
 // See ThirdPartyNotices/Cumulus-LICENSE.txt.
 enum OutfitRules {
     static func advice(for hour: WeatherHour, warmth: WarmthPreference) -> OutfitAdvice {
-        let adjustedTemperature = 0.8 * hour.apparentTemperature + 0.2 * hour.temperature + warmth.adjustment
+        let adjustedTemperature = hour.apparentTemperature + warmth.clothingAdjustment
         let feelsWindy = hour.windSpeed >= 28 || hour.windGust >= 40
-        let windproof = feelsWindy && adjustedTemperature <= 25
+        let windproof = feelsWindy && adjustedTemperature < 26
         let baseLayer = layer(for: adjustedTemperature)
         let layer = windproof ? max(baseLayer, .lightJacket) : baseLayer
 
@@ -20,11 +20,14 @@ enum OutfitRules {
 
     private static func layer(for temperature: Double) -> ClothingLayer {
         switch temperature {
-        case ..<(-5): .downJacket
-        case -5..<5: .warmCoat
-        case 5..<12: .lightJacket
-        case 12..<17: .sweater
-        case 17..<22: .longSleeves
+        case ..<0: .heavyDownJacket
+        case 0..<5: .downJacket
+        case 5..<8: .lightDownJacket
+        case 8..<12: .warmCoat
+        case 12..<15: .lightJacket
+        case 15..<18: .sweater
+        case 18..<22: .longSleeves
+        case 22..<26: .shortOrLightSleeves
         default: .shortSleeves
         }
     }

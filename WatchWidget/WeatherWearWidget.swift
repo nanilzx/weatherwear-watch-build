@@ -10,7 +10,7 @@ private struct WristOutfitEntry: TimelineEntry {
             date: date,
             card: WatchWidgetCard(
                 symbol: "tshirt", title: "短袖", time: "13:30", detail: "加件防风衣哦",
-                weather: .init(temperature: 22, condition: .clear),
+                weather: .init(temperature: 26, condition: .clear),
                 placeName: "光明区", sky: .day, advice: "穿短袖就好啦"
             )
         )

@@ -150,7 +150,7 @@ final class WatchWidgetSnapshotTests: XCTestCase {
             switch test.code {
             case 95: XCTAssertEqual(card.advice, "去室内避雨哦")
             case 61: XCTAssertEqual(card.advice, "带伞哦")
-            default: XCTAssertEqual(card.advice, "穿短袖就好啦")
+            default: XCTAssertEqual(card.advice, "短袖或薄长袖")
             }
         }
     }
@@ -163,7 +163,7 @@ final class WatchWidgetSnapshotTests: XCTestCase {
 
         XCTAssertEqual(card.placeName, longDistrict)
         XCTAssertTrue(card.stackAccessibilityText.contains(longDistrict))
-        XCTAssertTrue(card.stackAccessibilityText.contains("穿短袖就好啦"))
+        XCTAssertTrue(card.stackAccessibilityText.contains("短袖或薄长袖"))
         XCTAssertFalse(card.stackAccessibilityText.contains("13:30"))
         XCTAssertEqual(card.time, "13:30")
 

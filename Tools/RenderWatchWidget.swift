@@ -107,7 +107,7 @@ private struct PreviewExamples {
             title: "出门前加件外套", body: "预计 14:00 起风会变大。", compactAction: "加防风外套"
         )
         let hour = WeatherHour(
-            date: now, temperature: 23, apparentTemperature: 23, windSpeed: 8, windGust: 14,
+            date: now, temperature: 26, apparentTemperature: 26, windSpeed: 8, windGust: 14,
             rainChance: 5, rainAmount: 0, uvIndex: 4, conditionCode: 2
         )
         let outfit = OutfitAdvice(layer: .shortSleeves, windproof: false, precipitation: .none, sunProtection: false)

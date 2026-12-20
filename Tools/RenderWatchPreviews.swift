@@ -10,6 +10,10 @@ struct RenderWatchPreviews {
         _ = NSApplication.shared
         let output = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         let examples = try PreviewExamples()
+        try render(
+            PreviewBoard(title: "冷天怎么穿") { ColdWeatherPreview(examples: examples) },
+            to: output.appendingPathComponent("WeatherWear-Watch-Cold-Preview.png")
+        )
         let day = PreviewExamples.changeDay()
         let alerts = day.pending(at: day.generatedAt).filter { $0.kind != .morning }
         let extraAlerts = alerts.filter { $0.watchCard?.style == .warm || $0.watchCard?.style == .storm }
@@ -141,6 +145,53 @@ private struct PreviewAppIcon: View {
             .frame(width: 22, height: 22)
             .background(Color(red: 0.20, green: 0.32, blue: 0.25), in: RoundedRectangle(cornerRadius: 6))
     }
+}
+
+private struct ColdWeatherPreview: View {
+    let examples: PreviewExamples
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(alignment: .top, spacing: 16) {
+                notification("早凉午暖", examples.mildMorning)
+                notification("傍晚起风", examples.windyEvening)
+                notification("零下有雪", examples.snowMorning)
+            }
+            Text("智能叠放 · 显示实际气温")
+                .font(.system(size: 16, weight: .semibold))
+            HStack(spacing: 16) {
+                widget(examples.mildMorning)
+                widget(examples.windyEvening)
+                widget(examples.snowMorning)
+            }
+        }
+    }
+
+    private func notification(_ label: String, _ sample: ColdSample) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text(label)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.86))
+            WatchFrame(time: WeatherDisplay.clock(sample.reminder.triggerAt, in: examples.zone)) {
+                WatchNotificationCardView(card: sample.reminder.watchCard)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func widget(_ sample: ColdSample) -> some View {
+        WatchWidgetCardView(card: sample.widget, usesAppPalette: true)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .frame(width: 176, height: 76)
+            .background(WatchCardPalette(sky: sample.widget.sky).background, in: RoundedRectangle(cornerRadius: 13))
+            .frame(maxWidth: .infinity)
+    }
+}
+
+private struct ColdSample {
+    let reminder: WeatherReminder
+    let widget: WatchWidgetCard
 }
 
 private struct WidgetPreview: View {
@@ -330,6 +381,9 @@ private struct WatchFrame<Content: View>: View {
 
 private struct PreviewExamples {
     let zone = TimeZone(identifier: "Asia/Shanghai")!
+    let mildMorning: ColdSample
+    let windyEvening: ColdSample
+    let snowMorning: ColdSample
     let notifications: [WeatherReminder]
     let combined: WeatherReminder
     let calmMorning: WatchNotificationCard
@@ -354,6 +408,9 @@ private struct PreviewExamples {
     let expired: WatchWidgetCard
 
     init() throws {
+        mildMorning = try Self.coldSample(apparent: 6, code: 0, style: .morning)
+        windyEvening = try Self.coldSample(apparent: 3, code: 2, style: .wind)
+        snowMorning = try Self.coldSample(apparent: -2, code: 73, style: .morning)
         let original = Self.plan(windHour: 14, rainHour: 16)
         let rainOnly = Self.plan(rainHour: 16)
         let allActions = Self.plan(windHour: 14, rainHour: 16, sunHour: 12)
@@ -397,6 +454,30 @@ private struct PreviewExamples {
         forecastGap = WatchWidgetSnapshot(plan: gap, scheduled: []).card(at: shownAt)
         unsynced = WatchWidgetSnapshot.unsynced.card(at: shownAt)
         expired = snapshot.card(at: expiry)
+    }
+
+    private static func coldSample(
+        apparent: Double, code: Int, style: WatchNotificationCard.Style
+    ) throws -> ColdSample {
+        let evening = style == .wind
+        let hours = (6...20).map { hour in
+            let windy = evening && hour >= 18
+            let mildAfternoon = code == 0 && hour >= 12
+            let feelsLike = mildAfternoon ? 14 : (evening && !windy ? 11 : apparent)
+            return WeatherHour(
+                date: date(hour), temperature: feelsLike + (windy ? 4 : 2), apparentTemperature: feelsLike,
+                windSpeed: windy ? 31 : 8, windGust: windy ? 46 : 12,
+                rainChance: code == 73 ? 90 : 0, rainAmount: 0, uvIndex: 1, conditionCode: code
+            )
+        }
+        let city = WeatherCity(id: 1796236, name: "上海", region: nil, country: nil, latitude: 31.23, longitude: 121.47)
+        let forecast = WeatherForecast(city: city, timeZoneIdentifier: "Asia/Shanghai", fetchedAt: date(6), hours: hours)
+        let plan = ReminderPlanner.plan(for: forecast, preferences: .init(), now: date(6))
+        let snapshot = WatchWidgetSnapshot(plan: plan, scheduled: plan.reminders)
+        return ColdSample(
+            reminder: try reminder(style, in: plan),
+            widget: snapshot.card(at: date(evening ? 18 : 7))
+        )
     }
 
     private static func weatherCard(

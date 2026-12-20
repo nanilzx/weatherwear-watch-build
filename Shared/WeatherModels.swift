@@ -153,11 +153,11 @@ enum WarmthPreference: String, Codable, CaseIterable, Hashable, Identifiable, Se
         }
     }
 
-    var adjustment: Double {
+    var clothingAdjustment: Double {
         switch self {
-        case .runsCold: -2
+        case .runsCold: -4
         case .balanced: 0
-        case .runsWarm: 2
+        case .runsWarm: 3
         }
     }
 }
@@ -172,19 +172,39 @@ struct ReminderPreferences: Codable, Equatable, Sendable {
     var hasReminders: Bool { morningEnabled || changesEnabled }
 }
 
-enum ClothingLayer: Int, Codable, Comparable, Sendable {
-    case shortSleeves, longSleeves, sweater, lightJacket, warmCoat, downJacket
+enum ClothingLayer: Int, Codable, Comparable, CaseIterable, Sendable {
+    // Existing plans store the integer IDs. Declaration order, not ID, represents warmth.
+    case shortSleeves = 0, shortOrLightSleeves = 6, longSleeves = 1, sweater = 2
+    case lightJacket = 3, warmCoat = 4, lightDownJacket = 7, downJacket = 5, heavyDownJacket = 8
 
-    static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
+    static func < (lhs: Self, rhs: Self) -> Bool {
+        allCases.firstIndex(of: lhs)! < allCases.firstIndex(of: rhs)!
+    }
 
     var title: String {
         switch self {
         case .shortSleeves: "短袖"
-        case .longSleeves: "薄长袖"
-        case .sweater: "长袖加卫衣"
+        case .shortOrLightSleeves: "短袖或薄长袖"
+        case .longSleeves: "长袖"
+        case .sweater: "卫衣"
         case .lightJacket: "薄外套"
-        case .warmCoat: "保暖外套"
+        case .warmCoat: "厚外套"
+        case .lightDownJacket: "轻薄羽绒服"
         case .downJacket: "羽绒服"
+        case .heavyDownJacket: "厚羽绒服"
+        }
+    }
+
+    var pairing: String? {
+        switch self {
+        case .shortSleeves: "选轻薄透气款"
+        case .shortOrLightSleeves: "早晚可加薄衫"
+        case .longSleeves: nil
+        case .sweater: "里面穿长袖"
+        case .lightJacket: "内搭卫衣"
+        case .warmCoat, .lightDownJacket: "内搭毛衣"
+        case .downJacket: "内搭保暖内衣"
+        case .heavyDownJacket: "内搭保暖内衣和毛衣"
         }
     }
 }
@@ -219,34 +239,53 @@ struct OutfitAdvice: Codable, Equatable, Sendable {
         return clothing
     }
 
+    var coldGear: String? {
+        switch layer {
+        case .heavyDownJacket: "戴围巾、帽子和手套"
+        case .downJacket: "戴围巾"
+        default: nil
+        }
+    }
+
+    var coldRain: Bool { precipitation == .rain && layer >= .warmCoat }
+
+    var coldReminder: String? {
+        guard layer >= .warmCoat else { return nil }
+        return [watchRecommendation, coldGear, coldRain ? "外层防风防水" : nil]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
+
     var recommendation: String {
         if windproof {
             switch layer {
             case .warmCoat: return "厚外套选挡风的更暖和哦"
-            case .downJacket: return "穿件挡风的羽绒服吧"
+            case .lightDownJacket, .downJacket, .heavyDownJacket: return "穿件挡风的\(layer.title)吧"
             default: return "穿件挡风的外套吧"
             }
         }
         switch layer {
         case .shortSleeves: return "穿短袖就好啦"
-        case .longSleeves: return "薄长袖刚刚好呀"
-        case .sweater: return "长袖配件卫衣，暖和些"
+        case .shortOrLightSleeves: return "短袖或薄长袖都行呀"
+        case .longSleeves: return "长袖刚刚好呀"
+        case .sweater: return "长袖搭卫衣，暖和些"
         case .lightJacket: return "套件薄外套吧"
         case .warmCoat: return "穿件厚外套吧"
+        case .lightDownJacket: return "穿件轻薄羽绒服吧"
         case .downJacket: return "该穿羽绒服啦"
+        case .heavyDownJacket: return "穿上厚羽绒服吧"
         }
     }
 
     var watchRecommendation: String {
         if windproof {
             switch layer {
-            case .warmCoat: return "穿防风厚外套"
-            case .downJacket: return "穿防风羽绒服"
+            case .warmCoat, .lightDownJacket, .downJacket, .heavyDownJacket: return "穿\(compactClothing)"
             default: return "穿件防风衣吧"
             }
         }
         switch layer {
-        case .longSleeves: return "薄长袖正好呀"
+        case .shortOrLightSleeves: return layer.title
+        case .lightDownJacket, .heavyDownJacket: return "穿\(layer.title)"
         case .sweater: return "长袖配卫衣吧"
         default: return recommendation
         }
@@ -255,11 +294,12 @@ struct OutfitAdvice: Codable, Equatable, Sendable {
     var carryAction: String {
         switch layer {
         case .shortSleeves: return "带件短袖吧"
-        case .longSleeves: return "带件薄长袖吧"
+        case .shortOrLightSleeves: return "带件薄长袖吧"
+        case .longSleeves: return "带件长袖吧"
         case .sweater: return "带件卫衣哦"
         case .lightJacket: return windproof ? "带件外套哦" : "带件薄外套吧"
-        case .warmCoat: return windproof ? "带防风厚外套" : "带件厚外套哦"
-        case .downJacket: return windproof ? "带防风羽绒服" : "带件羽绒服哦"
+        case .warmCoat, .lightDownJacket, .downJacket, .heavyDownJacket:
+            return windproof ? "带\(compactClothing)" : "带件\(layer.title)哦"
         }
     }
 }
@@ -270,9 +310,15 @@ struct OutfitSnapshot: Codable, Equatable, Identifiable, Sendable {
 
     var id: Date { hour.date }
 
+    var feelsLikeDetail: String {
+        let temperature = "体感 \(WeatherDisplay.degrees(hour.apparentTemperature))C"
+        return outfit.windproof ? "\(temperature) · 风大" : temperature
+    }
+
     var accessories: [String] {
         let wet = hour.condition == .storm ? "可能有雷雨哦，尽量在室内避雨" : outfit.precipitation.item
-        return [wet, outfit.sunProtection ? "记得防晒呀" : nil].compactMap { $0 }
+        return [outfit.coldGear, wet, outfit.coldRain ? "外层防风防水" : nil, outfit.sunProtection ? "记得防晒呀" : nil]
+            .compactMap { $0 }
     }
 
     // Rolling forecasts may start at the next hour. Only the display may look ahead.

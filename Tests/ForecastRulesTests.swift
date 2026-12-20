@@ -77,8 +77,8 @@ final class ForecastRulesTests: XCTestCase {
         XCTAssertEqual(plan.reminders.map(\.kind), [.morning])
         XCTAssertEqual(morning.title, "早呀，今天这样穿吧")
         XCTAssertEqual(card.heading, "早呀")
-        XCTAssertEqual(card.title, "穿短袖就好啦")
-        XCTAssertEqual(card.narrowTitle, "短袖就好啦")
+        XCTAssertEqual(card.title, "短袖或薄长袖")
+        XCTAssertEqual(card.narrowTitle, "短袖或\n薄长袖")
         XCTAssertEqual(card.detail, "上午 23°C")
         XCTAssertEqual(card.actions, [
             .init(icon: .jacket, title: "带件外套哦", timing: "14:00 风会大起来"),
@@ -271,7 +271,9 @@ final class ForecastRulesTests: XCTestCase {
         XCTAssertEqual(warm.watchCard?.title, "热了减一件呀")
         let change = try XCTUnwrap(plan.reminders.first { $0.kind == .layer })
         XCTAssertEqual(change.triggerAt, local(17).addingTimeInterval(-1800))
-        XCTAssertEqual(plan.todayPreparation, [])
+        XCTAssertEqual(plan.todayPreparation, [
+            .init(icon: .jacket, title: "分层穿，方便增减", timing: "体感 10°C 至 23°C")
+        ])
     }
 
     func testExpiredForecastProducesNoSchedulingInstructions() {
@@ -317,6 +319,126 @@ final class ForecastRulesTests: XCTestCase {
         XCTAssertEqual(decoded.hours.first?.rainChance, 55)
         XCTAssertNil(decoded.hours.last?.rainChance)
         XCTAssertEqual(decoded.hours.last?.windGust, 16)
+    }
+
+    func testNineLayersUseApparentTemperatureAndPreserveCachedIDs() throws {
+        let cases: [(Double, ClothingLayer)] = [
+            (-0.1, .heavyDownJacket), (0, .downJacket), (4.9, .downJacket),
+            (5, .lightDownJacket), (7.9, .lightDownJacket), (8, .warmCoat),
+            (12, .lightJacket), (15, .sweater), (18, .longSleeves),
+            (22, .shortOrLightSleeves), (26, .shortSleeves)
+        ]
+        for (temperature, expected) in cases {
+            let hour = winterHour(7, feelsLike: temperature)
+            XCTAssertEqual(OutfitRules.advice(for: hour, warmth: .balanced).layer, expected, "\(temperature)°C")
+        }
+        let legacy: [ClothingLayer] = [.shortSleeves, .longSleeves, .sweater, .lightJacket, .warmCoat, .downJacket]
+        let decoded = try JSONDecoder().decode([ClothingLayer].self, from: Data("[0,1,2,3,4,5]".utf8))
+        XCTAssertEqual(decoded, legacy)
+        XCTAssertTrue(ClothingLayer.warmCoat < .lightDownJacket)
+        XCTAssertTrue(ClothingLayer.lightDownJacket < .downJacket)
+        XCTAssertTrue(ClothingLayer.shortOrLightSleeves < .longSleeves)
+    }
+
+    func testPreferencesAdjustTheRecommendationWithoutChangingWeather() throws {
+        let hour = winterHour(7, feelsLike: 8)
+        XCTAssertEqual(OutfitRules.advice(for: hour, warmth: .runsCold).layer, .downJacket)
+        XCTAssertEqual(OutfitRules.advice(for: hour, warmth: .balanced).layer, .warmCoat)
+        XCTAssertEqual(OutfitRules.advice(for: hour, warmth: .runsWarm).layer, .warmCoat)
+        XCTAssertEqual(OutfitRules.advice(for: winterHour(7, feelsLike: 5), warmth: .runsWarm).layer, .warmCoat)
+        let plan = winterPlan([hour], warmth: .runsCold)
+        let card = try XCTUnwrap(plan.reminders.first?.watchCard)
+        XCTAssertEqual(card.detail, "体感 8°C")
+        XCTAssertEqual(card.title, "该穿羽绒服啦")
+        XCTAssertEqual(card.secondaryDetail, "戴围巾")
+    }
+
+    func testColdWindRainAndSnowKeepInsulationAndGearVisible() throws {
+        let plan = winterPlan([winterHour(7, feelsLike: 3, windy: true, code: 61)])
+        let current = try XCTUnwrap(plan.snapshot(at: local(7)))
+        XCTAssertEqual(current.outfit.layer, .downJacket)
+        XCTAssertEqual(current.outfit.compactClothing, "防风羽绒服")
+        XCTAssertEqual(current.accessories, ["戴围巾", "记得带把伞哦", "外层防风防水"])
+        let widget = WatchWidgetSnapshot(plan: plan, scheduled: []).card(at: local(7))
+        XCTAssertEqual(widget.title, "防风羽绒服")
+        XCTAssertEqual(widget.advice, "羽绒服 · 带伞")
+        let morning = try XCTUnwrap(plan.reminders.first?.watchCard)
+        XCTAssertEqual(morning.detail, "体感 3°C · 风大")
+        XCTAssertEqual(morning.actions.first?.title, "带伞，外层防风防水")
+        let snow = winterPlan([winterHour(7, feelsLike: -2, code: 73)])
+        XCTAssertEqual(snow.reminders.first?.watchCard?.secondaryDetail, "戴围巾、帽子和手套")
+        XCTAssertEqual(WatchWidgetSnapshot(plan: snow, scheduled: []).card(at: local(7)).advice, "厚羽绒服 · 防水鞋")
+        XCTAssertNil(OutfitRules.advice(for: winterHour(7, feelsLike: 5), warmth: .balanced).coldGear)
+    }
+
+    func testEveningDropAfterWarmAfternoonAndColdMorning() throws {
+        let hours = (7...19).map { winterHour($0, feelsLike: (11...17).contains($0) ? 14 : 3) }
+        let plan = winterPlan(hours)
+        XCTAssertTrue(plan.todaySummary?.contains("分层穿") == true)
+        let alerts = plan.reminders.filter { $0.kind == .layer }
+        XCTAssertEqual(alerts.count, 1)
+        let alert = try XCTUnwrap(alerts.first)
+        XCTAssertEqual(alert.triggerAt, local(18).addingTimeInterval(-1800))
+        XCTAssertEqual(alert.watchCard?.careForecast, "18:00  体感 3°C")
+        XCTAssertEqual(alert.watchCard?.secondaryDetail, "该穿羽绒服啦 · 戴围巾")
+        XCTAssertTrue(alert.body.contains("戴围巾"))
+        let card = try XCTUnwrap(alert.watchCard)
+        XCTAssertEqual(WatchNotificationPayload.card(from: try WatchNotificationPayload.userInfo(for: card)), card)
+    }
+
+    func testMorningPacksDownForEveningWithoutSuppressingEarlierCare() {
+        let hours = (7...19).map { winterHour($0, feelsLike: $0 < 15 ? 14 : ($0 < 18 ? 10 : 3)) }
+        let plan = winterPlan(hours)
+        let changes = plan.reminders.filter { $0.kind == .layer }
+        XCTAssertEqual(changes.compactMap(\.changeAt), [local(15), local(18)])
+        XCTAssertTrue(plan.todayPreparation?.contains { $0.title == "带件羽绒服哦" } == true)
+    }
+
+    func testColdRainCareKeepsUmbrellaAndSpecificJacketInOneAlert() throws {
+        let hours = [winterHour(12, feelsLike: 11), winterHour(13, feelsLike: 6, code: 61)]
+        let plan = winterPlan(hours)
+        XCTAssertEqual(plan.reminders.count, 1)
+        let reminder = try XCTUnwrap(plan.reminders.first)
+        XCTAssertEqual(reminder.actionIDs.count, 2)
+        XCTAssertEqual(reminder.watchCard?.style, .rain)
+        XCTAssertTrue(reminder.body.contains("带伞"))
+        XCTAssertEqual(reminder.watchCard?.secondaryDetail, "穿轻薄羽绒服 · 外层防风防水")
+        XCTAssertTrue(reminder.watchCard?.actions.isEmpty == true)
+    }
+
+    func testWindyDownJacketTipSurvivesMorningMergeAndSync() throws {
+        let hours = [winterHour(7, feelsLike: 10), winterHour(8, feelsLike: 3, windy: true)]
+        let original = winterPlan(hours)
+        let data = try JSONEncoder().encode(original)
+        let plan = try JSONDecoder().decode(ReminderPlan.self, from: data)
+        let pending = plan.pending(at: local(6))
+        XCTAssertEqual(pending.map(\.kind), [.morning])
+        XCTAssertEqual(pending.first?.watchCard?.actions.map(\.title), ["穿防风羽绒服 · 戴围巾"])
+        XCTAssertEqual(plan.pending(at: local(8).addingTimeInterval(-600)).first?.watchCard?.secondaryDetail,
+                       "穿防风羽绒服 · 戴围巾")
+    }
+
+    func testSwingThresholdUsesUnadjustedTemperatures() {
+        for warmth in WarmthPreference.allCases {
+            let first = winterHour(7, feelsLike: 6)
+            let mild = winterPlan([first, winterHour(12, feelsLike: 13.9)], warmth: warmth)
+            let swing = winterPlan([first, winterHour(12, feelsLike: 14)], warmth: warmth)
+            XCTAssertEqual(mild.todayPreparation, [])
+            XCTAssertEqual(swing.todayPreparation?.first?.timing, "体感 6°C 至 14°C")
+        }
+    }
+
+    private func winterHour(_ hour: Int, feelsLike: Double, windy: Bool = false, code: Int = 2) -> WeatherHour {
+        WeatherHour(
+            date: local(hour), temperature: feelsLike + 4, apparentTemperature: feelsLike,
+            windSpeed: windy ? 30 : 8, windGust: windy ? 40 : 12,
+            rainChance: nil, rainAmount: nil, uvIndex: nil, conditionCode: code
+        )
+    }
+
+    private func winterPlan(_ hours: [WeatherHour], warmth: WarmthPreference = .balanced) -> ReminderPlan {
+        let forecast = WeatherForecast(city: city, timeZoneIdentifier: "Asia/Shanghai", fetchedAt: local(6), hours: hours)
+        return ReminderPlanner.plan(for: forecast, preferences: .init(warmth: warmth), now: local(6))
     }
 
     private var city: WeatherCity {

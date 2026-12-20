@@ -90,7 +90,7 @@ struct WatchTodayContent: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             Text(current.outfit.watchRecommendation).font(.headline)
-            Text("体感 \(WeatherDisplay.degrees(current.hour.apparentTemperature))")
+            Text(current.feelsLikeDetail)
                 .font(.caption2.monospacedDigit())
                 .foregroundStyle(.white.opacity(0.92))
             if !current.accessories.isEmpty {

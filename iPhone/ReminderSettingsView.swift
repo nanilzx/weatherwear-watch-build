@@ -125,6 +125,9 @@ struct ReminderSettingsView: View {
             }
             .padding(4)
             .phonePanel(theme, radius: 13)
+            Text("穿衣建议按体感温度计算。怕冷按低 4°C 推荐，怕热按高 3°C 推荐，显示的天气数据不变。")
+                .font(.footnote)
+                .foregroundStyle(theme.secondary)
         }
     }
 

@@ -189,8 +189,9 @@ struct TodayView: View {
                 }
             }
 
-            if !sample.accessories.isEmpty {
-                Text(sample.accessories.joined(separator: " · "))
+            let tips = [sample.outfit.layer.pairing].compactMap { $0 } + sample.accessories
+            if !tips.isEmpty {
+                Text(tips.joined(separator: " · "))
                     .font(.footnote.weight(.semibold))
             }
 
