@@ -17,7 +17,7 @@ final class WatchNotificationPayloadTests: XCTestCase {
         XCTAssertEqual(card.detail, "上午 26°C")
         XCTAssertEqual(card.actions, [
             .init(icon: .jacket, title: "带件外套哦", timing: "14:00 风会大起来"),
-            .init(icon: .umbrella, title: "伞也带上吧", timing: "16:00 前后可能下雨")
+            .init(icon: .umbrella, title: "伞也带上", timing: "16:00 前后可能下雨")
         ])
         XCTAssertEqual(WatchNotificationPayload.card(from: userInfo), card)
     }

@@ -7,13 +7,14 @@ import WatchKit
 @MainActor
 final class WatchStore: ObservableObject {
     @Published private(set) var plan: ReminderPlan
-    @Published private(set) var notificationStatus = WatchNotificationStatus()
+    @Published private(set) var notificationStatus = LocalNotificationStatus()
     @Published private(set) var testMessage: String?
 
     @Published private(set) var isRefreshing = false
     @Published private(set) var refreshMessage: String?
     @Published private(set) var locationMessage: String?
 
+    var phoneOnly: Bool { state?.configuration.preferences.device == .phone }
     var lastLocationAt: Date? { state?.configuration.locationFix?.timestamp }
     var watchLocationEnabled: Bool {
         state?.configuration.watchLocationSession != nil && state?.configuration.city?.isCurrentCoordinate == true
@@ -28,7 +29,7 @@ final class WatchStore: ObservableObject {
     private static let credentialKey = "watchCredentialID"
     private let defaults = UserDefaults.standard
     private static let cacheKey = "weatherWear.watchPlan.v1"
-    private let notifications = WatchNotifications()
+    private let notifications = LocalNotifications()
     private let connection = WatchPlanReceiver()
     private var latestData: Data?
     private var worker: Task<Void, Never>?

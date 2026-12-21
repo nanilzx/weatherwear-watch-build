@@ -15,7 +15,7 @@ struct WatchTodayView: View {
                 TimelineView(.everyMinute) { context in
                     WatchTodayContent(
                         plan: store.plan, status: store.notificationStatus, now: context.date,
-                        testMessage: store.testMessage, refreshing: store.isRefreshing, refreshMessage: store.refreshMessage,
+                        phoneOnly: store.phoneOnly, testMessage: store.testMessage, refreshing: store.isRefreshing, refreshMessage: store.refreshMessage,
                         locationMessage: store.locationMessage,
                         locationDate: store.watchLocationEnabled ? store.lastLocationAt : nil,
                         refreshWeather: { Task { await store.refresh(force: true) } },
@@ -49,8 +49,9 @@ struct WatchTodayView: View {
 
 struct WatchTodayContent: View {
     let plan: ReminderPlan
-    let status: WatchNotificationStatus
+    let status: LocalNotificationStatus
     let now: Date
+    var phoneOnly = false
     var testMessage: String?
     var refreshing = false
     var refreshMessage: String?
@@ -101,7 +102,12 @@ struct WatchTodayContent: View {
             if let refreshMessage {
                 Text(refreshMessage).font(.caption2).foregroundStyle(.secondary)
             }
-            reminderControls(pending: pending)
+            if phoneOnly {
+                statusHeading("由 iPhone 安排提醒", symbol: "iphone")
+                    .watchCardSurface(reminderBackground)
+            } else {
+                reminderControls(pending: pending)
+            }
             if status.hadError {
                 Text("部分提醒未能安排，打开应用后会重试。")
                     .font(.caption2)

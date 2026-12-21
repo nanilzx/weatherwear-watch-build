@@ -43,7 +43,7 @@ struct WatchNotificationCard: Codable, Equatable, Sendable {
         secondaryDetail: nil,
         actions: [
             .init(icon: .jacket, title: "带件外套哦", timing: "14:00 风会大起来"),
-            .init(icon: .umbrella, title: "伞也带上吧", timing: "16:00 前后可能下雨")
+            .init(icon: .umbrella, title: "伞也带上", timing: "16:00 前后可能下雨")
         ],
         narrowTitle: "短袖就好啦"
     )

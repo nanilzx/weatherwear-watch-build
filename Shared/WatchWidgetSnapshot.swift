@@ -142,7 +142,7 @@ struct WatchWidgetSnapshot: Codable, Equatable, Sendable {
         let cold = sample.outfit.layer >= .warmCoat
         switch sample.outfit.precipitation {
         case .rain: return cold ? "\(sample.outfit.layer.title) · 带伞" : "带伞哦"
-        case .snow: return cold ? "\(sample.outfit.layer.title) · 防水鞋" : "换双防水鞋吧"
+        case .snow: return cold ? "\(sample.outfit.layer.title) · 防水鞋" : "换双防水鞋哦"
         case .none: return sample.outfit.watchRecommendation
         }
     }

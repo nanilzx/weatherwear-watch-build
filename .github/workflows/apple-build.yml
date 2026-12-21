@@ -56,7 +56,7 @@ jobs:
             'Shared/WatchNotificationCard.swift', 'Shared/WatchWidgetSnapshot.swift',
             'WatchWidgetSupport/WatchArtwork.swift', 'WatchWidgetSupport/WatchCardPalette.swift',
             'WatchWidgetSupport/WatchWidgetCardView.swift', 'Watch/WatchNotificationCardView.swift',
-            'Watch/WatchNotifications.swift', 'Watch/WatchTodayView.swift', 'Tools/RenderWatchPreviews.swift'
+            'Shared/LocalNotifications.swift', 'Watch/WatchTodayView.swift', 'Tools/RenderWatchPreviews.swift'
           )
           xcrun swiftc -O -o $render @sources
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

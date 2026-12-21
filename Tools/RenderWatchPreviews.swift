@@ -340,7 +340,7 @@ private struct HomePreview: View {
         }
     }
 
-    private func sample(_ label: String, plan: ReminderPlan, now: Date, status: WatchNotificationStatus) -> some View {
+    private func sample(_ label: String, plan: ReminderPlan, now: Date, status: LocalNotificationStatus) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(label)
                 .font(.system(size: 12, weight: .semibold))

@@ -1,10 +1,12 @@
 import SwiftUI
+import UIKit
 
 @MainActor
 struct ReminderSettingsView: View {
     @ObservedObject var store: PhoneStore
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.openURL) private var openURL
     @State private var choosingLocation = false
 
     private let timeZone = TimeZone(secondsFromGMT: 0)!
@@ -14,7 +16,13 @@ struct ReminderSettingsView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
+                    deliverySettings
                     notificationSettings
+                    if store.widgetWriteFailed {
+                        Text("小组件暂时无法同步，请检查 iPhone 和小组件的 App Group 签名。")
+                            .font(.footnote)
+                            .foregroundStyle(theme.secondary)
+                    }
                     warmthSettings
                     locationSettings
 
@@ -121,6 +129,63 @@ struct ReminderSettingsView: View {
         return WeatherDisplay.upcoming(date, in: zone)
     }
 
+    private var deliverySettings: some View {
+        PhoneSection(title: "提醒设备") {
+            VStack(spacing: 0) {
+                Picker("安排提醒", selection: $store.reminderDevice) {
+                    ForEach(ReminderDevice.allCases, id: \.self) { device in
+                        Text(device.title).tag(device)
+                    }
+                }
+                .phoneRow()
+                if store.reminderDevice != .watch {
+                    Divider().overlay(theme.border)
+                    phoneAuthorization
+                }
+                if store.reminderDevice != .phone {
+                    Divider().overlay(theme.border)
+                    Text(store.watchStatus.message)
+                        .font(.footnote)
+                        .phoneRow()
+                }
+            }
+            .phonePanel(theme)
+            if store.reminderDevice == .both {
+                Text("手机和手表会分别安排提醒，可能收到两次。")
+                    .font(.footnote).foregroundStyle(theme.warm)
+            }
+            Text(store.reminderDevice == .phone
+                 ? "iPhone 通知可能由系统转到手表。切换设备后，请打开手表 App 同步，离线时旧提醒可能仍会发出。"
+                 : "请在手表上允许通知并查看已排提醒。切换设备需等手表收到新设置后生效。")
+                .font(.footnote).foregroundStyle(theme.secondary)
+        }
+    }
+
+    @ViewBuilder private var phoneAuthorization: some View {
+        let status = store.notificationStatus
+        switch status.access {
+        case .undetermined:
+            Button("开启 iPhone 通知") { Task { await store.requestPhoneNotifications() } }
+                .phoneRow()
+        case .denied:
+            Button("通知已关闭，前往系统设置") {
+                if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+            }
+            .phoneRow()
+        case .allowed, .quiet:
+            let count = status.scheduled.filter { $0.triggerAt > .now }.count
+            LabeledContent(status.access == .quiet ? "iPhone · 静默通知" : "iPhone 通知", value: "已安排 \(count) 条")
+                .phoneRow()
+            Divider().overlay(theme.border)
+            Button("发送 iPhone 测试提醒") { Task { await store.testPhoneNotification() } }
+                .phoneRow()
+        }
+        if status.hadError {
+            Text("部分提醒未能安排，下次刷新时重试。").font(.footnote).phoneRow()
+        }
+        if let message = store.notificationMessage { Text(message).font(.footnote).phoneRow() }
+    }
+
     private var notificationSettings: some View {
         PhoneSection(title: "通知") {
             VStack(spacing: 0) {
@@ -142,12 +207,84 @@ struct ReminderSettingsView: View {
                     PhoneRowLabel(title: "天气变化提醒", icon: "bell", theme: theme)
                 }
                 .phoneRow()
+                if store.preferences.changesEnabled {
+                    Divider().overlay(theme.border)
+                    changeSettings
+                }
+                Divider().overlay(theme.border)
+                Picker("明日穿衣预告", selection: Binding(
+                    get: { store.preferences.tomorrow ?? .off },
+                    set: { store.preferences.tomorrow = $0 }
+                )) {
+                    ForEach(TomorrowMode.allCases, id: \.self) { mode in
+                        Text(mode.title).tag(mode)
+                    }
+                }
+                .phoneRow()
+                if (store.preferences.tomorrow ?? .off) != .off {
+                    Divider().overlay(theme.border)
+                    DatePicker("预告时间", selection: eveningTime, displayedComponents: .hourAndMinute)
+                        .environment(\.timeZone, timeZone)
+                        .phoneRow()
+                }
             }
             .phonePanel(theme)
-            Text("按当地时间，通常提前 30 分钟提醒 08:00 至 22:00 的天气变化。体感变凉、冷天起风时会提醒你保暖，每天最多两次。分开的两场雨会分别提醒。")
+            if store.preferences.tomorrow == .changes {
+                Text("明早 8 点体感相比今天变化至少 5°C、明天有雨雪或需要加衣时预告。")
+                    .font(.footnote).foregroundStyle(theme.secondary)
+            }
+            Text("按预报地点当地时间，提醒 08:00 至 22:00 的天气变化。保暖提醒每天最多两次。关闭提醒不影响小组件。")
                 .font(.footnote)
                 .foregroundStyle(theme.secondary)
         }
+    }
+
+    private var changeSettings: some View {
+        Group {
+            Picker("提前提醒", selection: Binding(
+                get: { store.preferences.advanceMinutes ?? 30 },
+                set: { store.preferences.advanceMinutes = $0 }
+            )) {
+                ForEach([15, 30, 60], id: \.self) { minutes in
+                    Text("\(minutes) 分钟").tag(minutes)
+                }
+            }
+            .phoneRow()
+            Divider().overlay(theme.border)
+            DisclosureGroup("提醒类别") {
+                changeToggle("降雨、雷雨和下雪", kind: .rain)
+                changeToggle("降温和起风", kind: .layer)
+                changeToggle("回暖", kind: .warm)
+                changeToggle("防晒", kind: .sun)
+            }
+            .phoneRow()
+        }
+    }
+
+    private func changeToggle(_ title: String, kind: ReminderKind) -> some View {
+        Toggle(title, isOn: Binding(
+            get: { store.preferences.mutedChanges?.contains(kind) != true },
+            set: { enabled in
+                var muted = store.preferences.mutedChanges ?? []
+                if enabled { muted.remove(kind) } else { muted.insert(kind) }
+                store.preferences.mutedChanges = muted
+            }
+        ))
+        .padding(.vertical, 6)
+    }
+
+    private var eveningTime: Binding<Date> {
+        let calendar = WeatherDisplay.calendar(in: timeZone)
+        return Binding(
+            get: {
+                let minutes = store.preferences.eveningMinutes ?? 1290
+                return calendar.date(from: DateComponents(year: 2001, month: 1, day: 1,
+                                                           hour: minutes / 60, minute: minutes % 60)) ?? .now
+            },
+            set: { date in
+                store.preferences.eveningMinutes = calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
+            }
+        )
     }
 
     private var warmthSettings: some View {

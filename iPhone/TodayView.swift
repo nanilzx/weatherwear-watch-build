@@ -38,6 +38,17 @@ struct TodayView: View {
         }
         .refreshable { await store.refresh(force: true) }
         .phoneCanvas(theme)
+        .onOpenURL { url in
+            guard url.scheme == "weatherwear" else { return }
+            switch url.host {
+            case "cities": sheet = .cities
+            case "refresh":
+                sheet = nil
+                Task { await store.refresh(force: true) }
+            case "today": sheet = nil
+            default: break
+            }
+        }
         .sheet(item: $sheet) { screen in
             switch screen {
             case .cities: CityPickerView(store: store)
@@ -110,7 +121,7 @@ struct TodayView: View {
 
         if let validUntil = plan.validUntil, now < validUntil {
             let calendar = WeatherDisplay.calendar(in: zone)
-            if store.preferences.changesEnabled {
+            if store.preferences.changesEnabled || (store.preferences.tomorrow ?? .off) != .off {
                 reminderSchedule(plan, now: now, zone: zone)
             }
             if calendar.isDate(plan.generatedAt, inSameDayAs: now),
@@ -133,7 +144,7 @@ struct TodayView: View {
     private func reminderSchedule(_ plan: ReminderPlan, now: Date, zone: TimeZone) -> some View {
         let changes = plan.pending(at: plan.generatedAt).filter { $0.kind != .morning && $0.triggerAt > now }
         let visible = changes.prefix(showAllReminders ? changes.count : 3)
-        return PhoneSection(title: "待会儿提醒你") {
+        return PhoneSection(title: "提醒计划") {
             VStack(spacing: 0) {
                 if changes.isEmpty {
                     PhoneRowLabel(

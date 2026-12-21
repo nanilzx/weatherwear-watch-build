@@ -39,14 +39,17 @@ try {
     $phone = Join-Path $payload 'WeatherWear.app'
     & /usr/bin/ditto (Join-Path $derived 'Build/Products/Release-iphoneos/WeatherWear.app') $phone
     $watch = Join-Path $phone 'Watch/WeatherWearWatch.app'
+    $phoneWidget = Join-Path $phone 'PlugIns/WeatherWearPhoneWidget.appex'
     $widget = Join-Path $watch 'PlugIns/WeatherWearWidget.appex'
 
     Confirm-DeviceExecutable $phone 'IOS'
+    Confirm-DeviceExecutable $phoneWidget 'IOS'
     Confirm-DeviceExecutable $watch 'WATCHOS'
     Confirm-DeviceExecutable $widget 'WATCHOS'
 
     $phoneID = Get-BundleValue $phone 'CFBundleIdentifier'
-    if ((Get-BundleValue $watch 'WKCompanionAppBundleIdentifier') -ne $phoneID -or
+    if ((Get-BundleValue $phoneWidget 'CFBundleIdentifier') -ne "$phoneID.phonewidget" -or
+        (Get-BundleValue $watch 'WKCompanionAppBundleIdentifier') -ne $phoneID -or
         (Get-BundleValue $watch 'CFBundleIdentifier') -ne "$phoneID.watchkitapp" -or
         (Get-BundleValue $widget 'CFBundleIdentifier') -ne "$phoneID.watchkitapp.widget") {
         throw 'The embedded Watch app and widget identifiers must follow the host app identifier.'
@@ -56,7 +59,11 @@ try {
         throw 'The Watch app and widget must declare the same App Group.'
     }
     $buildNumber = Get-BundleValue $phone 'CFBundleVersion'
-    foreach ($bundle in $phone,$watch,$widget) {
+    if ((Get-BundleValue $phone 'WeatherWearSharedGroup') -ne $group -or
+        (Get-BundleValue $phoneWidget 'WeatherWearSharedGroup') -ne $group) {
+        throw 'The iPhone app and widget must declare the same App Group.'
+    }
+    foreach ($bundle in $phone,$phoneWidget,$watch,$widget) {
         if ((Get-BundleValue $bundle 'CFBundleVersion') -ne $buildNumber -or
             (Test-Path -LiteralPath (Join-Path $bundle 'embedded.mobileprovision'))) {
             throw "Inconsistent build number or unexpected provisioning profile in $bundle."

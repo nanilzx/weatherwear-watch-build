@@ -186,6 +186,30 @@ enum WarmthPreference: String, Codable, CaseIterable, Hashable, Identifiable, Se
     }
 }
 
+enum ReminderDevice: String, Codable, Sendable, CaseIterable {
+    case phone, watch, both
+
+    var title: String {
+        switch self {
+        case .phone: "iPhone"
+        case .watch: "Apple Watch"
+        case .both: "两端独立提醒"
+        }
+    }
+}
+
+enum TomorrowMode: String, Codable, Sendable, CaseIterable {
+    case off, changes, daily
+
+    var title: String {
+        switch self {
+        case .off: "关闭"
+        case .changes: "仅明显变化"
+        case .daily: "每天"
+        }
+    }
+}
+
 struct ReminderPreferences: Codable, Equatable, Sendable {
     var morningEnabled = true
     var changesEnabled = true
@@ -193,7 +217,26 @@ struct ReminderPreferences: Codable, Equatable, Sendable {
     var morningMinute = 30
     var warmth: WarmthPreference = .balanced
 
-    var hasReminders: Bool { morningEnabled || changesEnabled }
+    // Optional for settings saved by earlier releases and paired devices.
+    var device: ReminderDevice?
+    var tomorrow: TomorrowMode?
+    var eveningMinutes: Int?
+    var advanceMinutes: Int?
+    var mutedChanges: Set<ReminderKind>?
+
+    var hasReminders: Bool { morningEnabled || changesEnabled || (tomorrow ?? .off) != .off }
+    var leadTime: TimeInterval { TimeInterval((advanceMinutes ?? 30) * 60) }
+
+    var forWatch: Self {
+        var copy = self
+        if device == .phone {
+            // Older Watch apps only understand the two original switches.
+            copy.morningEnabled = false
+            copy.changesEnabled = false
+            copy.tomorrow = .off
+        }
+        return copy
+    }
 }
 
 enum ClothingLayer: Int, Codable, Comparable, CaseIterable, Sendable {
@@ -240,7 +283,7 @@ enum PrecipitationAdvice: String, Codable, Equatable, Sendable {
         switch self {
         case .none: nil
         case .rain: "记得带把伞哦"
-        case .snow: "换双防水鞋吧，路上慢点走哦"
+        case .snow: "换双防水鞋，路上慢点走哦"
         }
     }
 }
@@ -283,20 +326,20 @@ struct OutfitAdvice: Codable, Equatable, Sendable {
         if windproof {
             switch layer {
             case .warmCoat: return "厚外套选挡风的更暖和哦"
-            case .lightDownJacket, .downJacket, .heavyDownJacket: return "穿件挡风的\(layer.title)吧"
-            default: return "穿件挡风的外套吧"
+            case .lightDownJacket, .downJacket, .heavyDownJacket: return "穿件挡风的\(layer.title)哦"
+            default: return "穿件防风外套哦"
             }
         }
         switch layer {
         case .shortSleeves: return "穿短袖就好啦"
         case .shortOrLightSleeves: return "短袖或薄长袖都行呀"
-        case .longSleeves: return "长袖刚刚好呀"
-        case .sweater: return "长袖搭卫衣，暖和些"
-        case .lightJacket: return "套件薄外套吧"
-        case .warmCoat: return "穿件厚外套吧"
-        case .lightDownJacket: return "穿件轻薄羽绒服吧"
-        case .downJacket: return "该穿羽绒服啦"
-        case .heavyDownJacket: return "穿上厚羽绒服吧"
+        case .longSleeves: return "穿件长袖哦"
+        case .sweater: return "穿件卫衣哦"
+        case .lightJacket: return "穿件薄外套哦"
+        case .warmCoat: return "穿件厚外套哦"
+        case .lightDownJacket: return "穿件轻薄羽绒服哦"
+        case .downJacket: return "记得穿羽绒服"
+        case .heavyDownJacket: return "今天要穿厚羽绒服哦"
         }
     }
 
@@ -304,24 +347,24 @@ struct OutfitAdvice: Codable, Equatable, Sendable {
         if windproof {
             switch layer {
             case .warmCoat, .lightDownJacket, .downJacket, .heavyDownJacket: return "穿\(compactClothing)"
-            default: return "穿件防风衣吧"
+            default: return "穿件防风衣哦"
             }
         }
         switch layer {
         case .shortOrLightSleeves: return layer.title
         case .lightDownJacket, .heavyDownJacket: return "穿\(layer.title)"
-        case .sweater: return "长袖配卫衣吧"
+        case .sweater: return "长袖配卫衣哦"
         default: return recommendation
         }
     }
 
     var carryAction: String {
         switch layer {
-        case .shortSleeves: return "带件短袖吧"
-        case .shortOrLightSleeves: return "带件薄长袖吧"
-        case .longSleeves: return "带件长袖吧"
+        case .shortSleeves: return "带件短袖哦"
+        case .shortOrLightSleeves: return "带件薄长袖哦"
+        case .longSleeves: return "带件长袖哦"
         case .sweater: return "带件卫衣哦"
-        case .lightJacket: return windproof ? "带件外套哦" : "带件薄外套吧"
+        case .lightJacket: return windproof ? "带件外套哦" : "带件薄外套哦"
         case .warmCoat, .lightDownJacket, .downJacket, .heavyDownJacket:
             return windproof ? "带\(compactClothing)" : "带件\(layer.title)哦"
         }
@@ -369,11 +412,12 @@ struct OutfitSnapshot: Codable, Equatable, Identifiable, Sendable {
 }
 
 enum ReminderKind: String, Codable, Equatable, Sendable {
-    case morning, layer, warm, rain, sun
+    case morning, layer, warm, rain, sun, evening
 
     var symbol: String {
         switch self {
         case .morning: "sunrise"
+        case .evening: "moon.stars"
         case .layer: "wind"
         case .warm: "thermometer.high"
         case .rain: "cloud.rain"
@@ -387,7 +431,7 @@ struct WeatherReminder: Codable, Equatable, Identifiable, Sendable {
     let kind: ReminderKind
     let actionIDs: [String]
     var triggerAt: Date
-    let title: String
+    var title: String
     var body: String
     var compactAction: String? = nil
     var watchCard: WatchNotificationCard? = nil
@@ -430,8 +474,24 @@ struct WeatherReminder: Codable, Equatable, Identifiable, Sendable {
         guard let date = departureForecastDate ?? fetchedAt, triggerAt.timeIntervalSince(date) >= 6 * 3600 else { return self }
         var copy = self
         let note = "预报已满 6 小时，请先确认天气"
-        copy.body = "根据较早的预报，天气可能有变。\(body)出门前再看看最新天气吧。"
+        copy.body = "根据较早的预报，天气可能有变。\(body)出门前再看看最新天气。"
         copy.watchCard?.freshnessWarning = note
+        return copy
+    }
+
+    var phoneCopy: Self {
+        var copy = self
+        guard let card = watchCard else { return copy }
+        if kind == .morning {
+            let items = card.actions.filter { $0.icon == .umbrella || $0.icon == .jacket }
+            copy.title = ([card.title] + items.prefix(2).map(\.title)).joined(separator: "，")
+            if card.freshnessWarning == nil {
+                let lines = [card.detail, card.secondaryDetail].compactMap { $0 } + card.actions.map { "\($0.timing)，\($0.title)" }
+                copy.body = lines.joined(separator: "。") + "。"
+            }
+        } else if actionIDs.count == 1 && kind == .rain && card.style == .rain {
+            copy.title = "出门记得带伞"
+        }
         return copy
     }
 

@@ -75,20 +75,20 @@ final class ForecastRulesTests: XCTestCase {
         let card = try XCTUnwrap(decoded.watchCard)
 
         XCTAssertEqual(plan.reminders.map(\.kind), [.morning])
-        XCTAssertEqual(morning.title, "早呀，今天这样穿吧")
+        XCTAssertEqual(morning.title, "早呀，今天这样穿")
         XCTAssertEqual(card.heading, "早呀")
         XCTAssertEqual(card.title, "短袖或薄长袖")
         XCTAssertEqual(card.narrowTitle, "短袖或\n薄长袖")
         XCTAssertEqual(card.detail, "上午 23°C")
         XCTAssertEqual(card.actions, [
             .init(icon: .jacket, title: "带件外套哦", timing: "14:00 风会大起来"),
-            .init(icon: .umbrella, title: "伞也带上吧", timing: "16:00 前后可能下雨")
+            .init(icon: .umbrella, title: "伞也带上", timing: "16:00 前后可能下雨")
         ])
     }
 
     func testMorningPreparationItemsSurvivePlanSyncAndNotificationPayload() throws {
         let jacket = WatchNotificationCard.Action(icon: .jacket, title: "带件外套哦", timing: "14:00 风会大起来")
-        let umbrella = WatchNotificationCard.Action(icon: .umbrella, title: "伞也带上吧", timing: "16:00 前后可能下雨")
+        let umbrella = WatchNotificationCard.Action(icon: .umbrella, title: "伞也带上", timing: "16:00 前后可能下雨")
         let cases: [(forecast: WeatherForecast, actions: [WatchNotificationCard.Action])] = [
             (makeForecast(), []),
             (makeForecast(windyHours: 14...16), [jacket]),
@@ -349,7 +349,7 @@ final class ForecastRulesTests: XCTestCase {
         let plan = winterPlan([hour], warmth: .runsCold)
         let card = try XCTUnwrap(plan.reminders.first?.watchCard)
         XCTAssertEqual(card.detail, "体感 8°C")
-        XCTAssertEqual(card.title, "该穿羽绒服啦")
+        XCTAssertEqual(card.title, "记得穿羽绒服")
         XCTAssertEqual(card.secondaryDetail, "戴围巾")
     }
 
@@ -380,7 +380,7 @@ final class ForecastRulesTests: XCTestCase {
         let alert = try XCTUnwrap(alerts.first)
         XCTAssertEqual(alert.triggerAt, local(18).addingTimeInterval(-1800))
         XCTAssertEqual(alert.watchCard?.careForecast, "18:00  体感 3°C")
-        XCTAssertEqual(alert.watchCard?.secondaryDetail, "该穿羽绒服啦 · 戴围巾")
+        XCTAssertEqual(alert.watchCard?.secondaryDetail, "记得穿羽绒服 · 戴围巾")
         XCTAssertTrue(alert.body.contains("戴围巾"))
         let card = try XCTUnwrap(alert.watchCard)
         XCTAssertEqual(WatchNotificationPayload.card(from: try WatchNotificationPayload.userInfo(for: card)), card)

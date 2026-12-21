@@ -1,5 +1,6 @@
 import BackgroundTasks
 import Combine
+import WidgetKit
 import Foundation
 
 @MainActor
@@ -22,15 +23,23 @@ final class PhoneStore: ObservableObject {
     @Published private(set) var watchCredentialID: UUID?
     @Published private(set) var keychainUnavailable = false
     @Published private(set) var watchStatus: PhoneConnection.Status = .connecting
+    @Published private(set) var notificationStatus = LocalNotificationStatus()
+    @Published private(set) var notificationMessage: String?
+    @Published private(set) var widgetWriteFailed = false
     @Published var preferences: ReminderPreferences {
         didSet {
             guard preferences != oldValue else { return }
+            notificationMessage = nil
             save(preferences, key: "reminderPreferences")
             rebuildPlan()
             scheduleBackgroundRefresh()
         }
     }
 
+    var reminderDevice: ReminderDevice {
+        get { preferences.device ?? .phone }
+        set { preferences.device = newValue }
+    }
     var city: WeatherCity? { location.city }
     var lastLocationAt: Date? { locationFix?.timestamp }
     var watchLocationEnabled: Bool {
@@ -47,6 +56,10 @@ final class PhoneStore: ObservableObject {
     private let locator = PhoneLocation()
     private let defaults = UserDefaults.standard
     private let connection = PhoneConnection()
+    private let notifications = LocalNotifications()
+    private var schedulingTask: Task<Void, Never>?
+    private var needsSchedule = false
+    private var widgetInput: (forecast: WeatherForecast, warmth: WarmthPreference)?
     private var forecast: WeatherForecast?
     private var lastForecastRequestAt: Date?
     private var waitForWatchUntil: Date?
@@ -63,7 +76,11 @@ final class PhoneStore: ObservableObject {
         let location = Self.read(ForecastLocation.self, key: "forecastLocation", from: defaults)
             ?? ForecastLocation(manualCity: manualCity)
         let cached = Self.read(WeatherForecast.self, key: "latestForecast", from: defaults)
-        let preferences = Self.read(ReminderPreferences.self, key: "reminderPreferences", from: defaults) ?? .init()
+        let saved = Self.read(ReminderPreferences.self, key: "reminderPreferences", from: defaults)
+        var preferences = saved ?? ReminderPreferences()
+        if preferences.device == nil {
+            preferences.device = saved != nil || location.city != nil || cached != nil ? .watch : .phone
+        }
         self.location = location
         self.preferences = preferences
         if location.usesCurrentLocation {
@@ -84,6 +101,8 @@ final class PhoneStore: ObservableObject {
            city.matches(cached.city, provider: cached.provider), source == nil || cached.provider == source {
             forecast = cached
         }
+        save(preferences, key: "reminderPreferences")
+        notifications.installDelegate()
         connection.onWeather = { [weak self] in self?.acceptWatch($0) }
         connection.credentials = { [weak self] id in
             guard let self, self.watchCredentialID == id, let credentials = try? QWeatherKeychain.load(),
@@ -109,8 +128,29 @@ final class PhoneStore: ObservableObject {
     }
     #endif
 
+    func requestPhoneNotifications() async {
+        do {
+            try await notifications.requestPermission()
+            notificationMessage = nil
+        } catch {
+            notificationMessage = error.localizedDescription
+        }
+        enqueueSchedule()
+        await schedulingTask?.value
+    }
+
+    func testPhoneNotification() async {
+        do {
+            try await notifications.sendTest()
+            notificationMessage = "测试提醒已安排，约 5 秒后显示。"
+        } catch {
+            notificationMessage = error.localizedDescription
+        }
+    }
+
     func foreground() async {
         connection.start()
+        enqueueSchedule()
         await refresh()
     }
 
@@ -193,6 +233,7 @@ final class PhoneStore: ObservableObject {
             } catch {
                 guard activeRequestID == requestID, !Task.isCancelled, !(error is CancellationError) else { return }
                 locationError = (error as? PhoneLocationError) ?? .noFix
+                updateWidget()
                 // A failed one-shot request still permits refreshing the last usable place.
             }
             isLocating = false
@@ -212,8 +253,8 @@ final class PhoneStore: ObservableObject {
             keychainUnavailable = false
         } catch {
             keychainUnavailable = true
-            rebuildPlan()
             refreshError = error.localizedDescription
+            rebuildPlan()
             return
         }
         let provider: WeatherSource = credentials == nil ? .openMeteo : .qWeather
@@ -243,10 +284,10 @@ final class PhoneStore: ObservableObject {
             rebuildPlan()
         } catch {
             guard activeRequestID == requestID, !Task.isCancelled else { return }
-            rebuildPlan()
             let hasFreshCache = plan.validUntil.map { Date.now < $0 } ?? false
             let message = (error as? QWeatherError)?.errorDescription ?? "天气暂时无法更新，请检查网络后重试。"
             refreshError = hasFreshCache ? "\(message) 当前显示上次的预报。" : message
+            rebuildPlan()
         }
     }
 
@@ -255,6 +296,7 @@ final class PhoneStore: ObservableObject {
         connection.start()
         let locate = location.usesCurrentLocation && locator.canLocateInBackground
         await performRefresh(force: false, locationRequest: locate ? .automatic : .none, inBackground: true)
+        await schedulingTask?.value
     }
 
     private func nextAutomaticRefreshDate(after now: Date) -> Date? {
@@ -319,7 +361,7 @@ final class PhoneStore: ObservableObject {
 
     private var configuration: WeatherConfiguration {
         WeatherConfiguration(city: city, source: qWeatherHost == nil ? .openMeteo : .qWeather,
-                             preferences: preferences, credentialID: watchCredentialID,
+                             preferences: preferences.forWatch, credentialID: watchCredentialID,
                              watchLocationSession: watchLocationSession, locationFix: locationFix)
     }
 
@@ -374,8 +416,49 @@ final class PhoneStore: ObservableObject {
         let now = Date.now
         plan = forecast.map { ReminderPlanner.plan(for: $0, preferences: preferences, now: now) }
             ?? .empty(cityName: city?.displayName, at: now)
+        updateWidget()
+        enqueueSchedule()
         if !keychainUnavailable {
             connection.publish(WeatherTransfer(configuration: configuration, issuedAt: now, forecast: forecast))
+        }
+    }
+
+    // Serialize notification-center updates so a slow, older plan cannot win a settings change.
+    private func enqueueSchedule() {
+        needsSchedule = true
+        guard schedulingTask == nil else { return }
+        schedulingTask = Task {
+            while needsSchedule {
+                needsSchedule = false
+                let status = await notifications.update(plan, enabled: reminderDevice != .watch)
+                if !needsSchedule { notificationStatus = status }
+            }
+            schedulingTask = nil
+        }
+    }
+
+    private func updateWidget() {
+        let snapshot: PhoneWidgetSnapshot
+        if let forecast {
+            guard widgetInput?.forecast != forecast || widgetInput?.warmth != preferences.warmth else { return }
+            snapshot = .make(forecast: forecast, warmth: preferences.warmth, now: .now)
+        } else {
+            let state: PhoneWidgetSnapshot.State
+            if city == nil {
+                state = locationError == nil ? .selectCity : .locationFailed
+            } else {
+                state = refreshError == nil ? .loading : .unavailable
+            }
+            snapshot = PhoneWidgetSnapshot(plan: plan, state: state)
+        }
+        do {
+            try PhoneWidgetCache.write(snapshot)
+            widgetInput = forecast.map { ($0, preferences.warmth) }
+            widgetWriteFailed = false
+            WidgetCenter.shared.reloadTimelines(ofKind: PhoneWidgetSnapshot.kind)
+        } catch {
+            widgetInput = nil
+            widgetWriteFailed = true
         }
     }
 

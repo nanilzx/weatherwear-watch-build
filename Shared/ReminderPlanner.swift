@@ -137,7 +137,8 @@ enum ReminderPlanner {
         if preferences.changesEnabled {
             refineRain(&changes, forecast: forecast, available: available, calendar: calendar, window: start..<close, now: now, validUntil: validUntil)
         }
-        let atDeparture = changes.filter { $0.onset.timeIntervalSince(morning) == 1800 }
+        let enabled = changes.filter { preferences.mutedChanges?.contains($0.kind) != true }
+        let atDeparture = enabled.filter { $0.onset.timeIntervalSince(morning) == preferences.leadTime }
         let shortRain = forecast.nextRain.flatMap { onset -> Date? in
             guard onset > now, onset >= morning, onset < close, onset < validUntil,
                   onset.timeIntervalSince(now) <= 7200,
@@ -152,17 +153,21 @@ enum ReminderPlanner {
         let dayID = "\(ReminderPlan.notificationPrefix)\(forecast.city.id).\(components.year ?? 0)-\(components.month ?? 0)-\(components.day ?? 0)"
 
         var alerts = preferences.changesEnabled
-            ? daytimeAlerts(changes, dayID: dayID, zone: calendar.timeZone, now: now) : []
+            ? daytimeAlerts(enabled, dayID: dayID, zone: calendar.timeZone, now: now, lead: preferences.leadTime) : []
         if preferences.morningEnabled, morning > now, morning < validUntil, let report {
             let id = "\(dayID).morning"
             // Keep the separate warning in the plan in case the Watch syncs after the report.
             let covered = preferences.changesEnabled ? atDeparture.map { $0.actionID(on: dayID) } : []
             alerts.append(WeatherReminder(
                 id: id, kind: .morning, actionIDs: [id] + covered,
-                triggerAt: morning, title: "\(WeatherDisplay.greeting(at: morning, in: calendar.timeZone))，今天这样穿吧",
+                triggerAt: morning, title: "\(WeatherDisplay.greeting(at: morning, in: calendar.timeZone))，今天这样穿",
                 body: report.summary,
                 compactAction: "看看怎么穿", watchCard: report.card, departureForecastDate: departureForecastDate
             ))
+        }
+        if let preview = tomorrowPreview(on: day, dayID: dayID, calendar: calendar, preferences: preferences,
+                                         samples: available, now: now, validUntil: validUntil) {
+            alerts.append(preview)
         }
         if forecast.provider == .qWeather {
             for index in alerts.indices {
@@ -171,6 +176,48 @@ enum ReminderPlanner {
         }
         let preparation = report?.card.actions ?? changes.compactMap { preparationAction($0, in: calendar.timeZone) }
         return (report?.summary, preparation, alerts)
+    }
+
+    private static func tomorrowPreview(
+        on day: Date, dayID: String, calendar: Calendar, preferences: ReminderPreferences,
+        samples: [OutfitSnapshot], now: Date, validUntil: Date
+    ) -> WeatherReminder? {
+        let mode = preferences.tomorrow ?? .off
+        guard mode != .off else { return nil }
+        let minutes = preferences.eveningMinutes ?? (21 * 60 + 30)
+        guard let trigger = calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: day),
+              now < trigger, trigger < validUntil,
+              let tomorrow = calendar.date(byAdding: .day, value: 1, to: day),
+              let morning = calendar.date(bySettingHour: 8, minute: 0, second: 0, of: tomorrow),
+              let start = samples.first(where: { $0.hour.date == morning }) else { return nil }
+
+        let today = samples.first { calendar.isDate($0.hour.date, inSameDayAs: day) && calendar.component(.hour, from: $0.hour.date) == 8 }
+        let delta = today.map { Int((start.hour.apparentTemperature - $0.hour.apparentTemperature).rounded()) }
+        let daytime = samples.filter {
+            calendar.isDate($0.hour.date, inSameDayAs: tomorrow) && (8...22).contains(calendar.component(.hour, from: $0.hour.date))
+        }
+        let wet = daytime.first { $0.outfit.precipitation != .none }
+        let packing = packingSample(from: start, during: daytime)
+        let temperatureChange = abs(delta ?? 0) >= 5
+        guard mode == .daily || temperatureChange || wet != nil || packing != nil else { return nil }
+
+        let title: String
+        if let delta, temperatureChange {
+            title = "明早体感比今天\(delta < 0 ? "低" : "高") \(abs(delta))°"
+        } else {
+            title = "明早\(start.outfit.recommendation)"
+        }
+        var details = ["08:00 体感 \(WeatherDisplay.degrees(start.hour.apparentTemperature))"]
+        if temperatureChange { details.append(start.outfit.recommendation) }
+        if let packing { details.append("备好\(packing.outfit.compactClothing)") }
+        if let wet {
+            let time = WeatherDisplay.clock(wet.hour.date, in: calendar.timeZone)
+            let tip = wet.outfit.precipitation == .snow ? "可能下雪，穿防水鞋" : "可能下雨，记得带伞"
+            details.append("\(time) \(wet.hour.condition == .storm ? "可能有雷雨，注意安全" : tip)")
+        }
+        let id = "\(dayID).evening"
+        return WeatherReminder(id: id, kind: .evening, actionIDs: [id], triggerAt: trigger,
+                               title: title, body: details.joined(separator: "。") + "。")
     }
 
     private static func refineRain(
@@ -209,7 +256,7 @@ enum ReminderPlanner {
             return precipitationAction(for: change.sample, timing: timing)
         case .sun:
             return .init(icon: .sun, title: "记得防晒呀", timing: timing)
-        case .warm, .morning:
+        case .warm, .morning, .evening:
             return nil
         }
     }
@@ -407,8 +454,8 @@ enum ReminderPlanner {
         if sample.outfit.precipitation == .snow {
             return Change(
                 kind: .rain, style: .snow, sample: sample, title: "待会儿可能要下雪啦",
-                message: "可能会下雪，换双防水鞋吧，路上慢点走哦",
-                action: "换双防水鞋吧", event: "前后可能下雪"
+                message: "可能会下雪，换双防水鞋，路上慢点走哦",
+                action: "换双防水鞋哦", event: "前后可能下雪"
             )
         }
         if sample.hour.condition == .storm {
@@ -418,7 +465,7 @@ enum ReminderPlanner {
                 action: "去室内避雨哦", event: "前后可能有雷雨"
             )
         }
-        let protection = sample.outfit.coldRain ? "，外层选防风防水的吧" : ""
+        let protection = sample.outfit.coldRain ? "，外层选防风防水的哦" : ""
         let chance = sample.hour.rainChance.map { "有 \($0)% 的可能会下雨" } ?? "可能会下雨"
         return Change(
             kind: .rain, style: .rain, sample: sample, title: "待会儿可能要下雨啦",
@@ -522,10 +569,10 @@ enum ReminderPlanner {
                 parts.append("\(timing)，尽量在室内避雨哦")
             } else if wet.outfit.precipitation == .snow {
                 timing = "\(when)可能下雪"
-                parts.append("\(timing)，换双防水鞋吧，路上慢点走哦")
+                parts.append("\(timing)，换双防水鞋，路上慢点走哦")
             } else {
                 timing = "\(when)可能下雨"
-                let advice = wet.outfit.coldRain ? "带伞，外层选防风防水的吧" : (actions.isEmpty ? "记得带把伞哦" : "伞也带上吧")
+                let advice = wet.outfit.coldRain ? "带伞，外层选防风防水的哦" : (actions.isEmpty ? "记得带把伞哦" : "伞也带上")
                 parts.append("\(timing)，\(advice)")
             }
             actions.append(precipitationAction(for: wet, timing: timing, additional: !actions.isEmpty))
@@ -567,7 +614,7 @@ enum ReminderPlanner {
         for sample: OutfitSnapshot, timing: String, additional: Bool = false
     ) -> WatchNotificationCard.Action {
         if sample.outfit.precipitation == .snow {
-            return .init(icon: .boots, title: "换双防水鞋吧", timing: timing)
+            return .init(icon: .boots, title: "换双防水鞋哦", timing: timing)
         }
         if sample.hour.condition == .storm {
             return .init(icon: .umbrella, title: "去室内避雨哦", timing: timing)
@@ -575,7 +622,7 @@ enum ReminderPlanner {
         if sample.outfit.coldRain {
             return .init(icon: .umbrella, title: "带伞，外层防风防水", timing: timing)
         }
-        return .init(icon: .umbrella, title: additional ? "伞也带上吧" : "带伞哦", timing: timing)
+        return .init(icon: .umbrella, title: additional ? "伞也带上" : "带伞哦", timing: timing)
     }
 
     private static func combinedTitle(for group: [Change]) -> String {
@@ -583,13 +630,13 @@ enum ReminderPlanner {
         if styles.contains(.storm) { return "待会儿可能有雷雨哦" }
         if styles.contains(.snow) { return "待会儿可能下雪哦" }
         if styles.contains(.warm) && styles.contains(.sun) { return "待会儿会暖和，也有点晒" }
-        return "出门前，看看天气吧"
+        return "出门前，看看天气哦"
     }
 
-    private static func daytimeAlerts(_ changes: [Change], dayID: String, zone: TimeZone, now: Date) -> [WeatherReminder] {
+    private static func daytimeAlerts(_ changes: [Change], dayID: String, zone: TimeZone, now: Date, lead: TimeInterval) -> [WeatherReminder] {
         let groups = Dictionary(grouping: changes, by: { $0.onset })
         return groups.keys.sorted().compactMap { onset in
-            let triggerAt = onset.addingTimeInterval(-30 * 60)
+            let triggerAt = onset.addingTimeInterval(-lead)
             guard let group = groups[onset], let first = group.first else { return nil }
             let ids = group.map { $0.actionID(on: dayID) }
             let time = WeatherDisplay.clock(onset, in: zone)
