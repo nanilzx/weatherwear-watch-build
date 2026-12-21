@@ -83,6 +83,12 @@ final class LiveWeatherTests: XCTestCase {
         let revised = ReminderPlanner.plan(for: data, preferences: changed, now: time(seven + 3000))
         let pending = revised.pending(at: time(seven + 3000), handledIDs: Set(delivered.actionIDs))
         XCTAssertEqual(pending.map(\.kind), [.rain])
+
+        let scheduled = Dictionary(uniqueKeysWithValues: delivered.actionIDs.map { ($0, delivered.triggerAt) })
+        changed.device = .phone
+        changed.switchDevice(to: .watch, at: time(seven + 3000), previousSchedule: scheduled)
+        let transferred = ReminderPlanner.plan(for: data, preferences: changed.forWatch, now: time(seven + 3000))
+        XCTAssertEqual(transferred.pending(at: time(seven + 3000)).map(\.kind), [.rain])
     }
 
     func testNeverPromotesAnOldPredictionIntoCurrentHourOnRefresh() {

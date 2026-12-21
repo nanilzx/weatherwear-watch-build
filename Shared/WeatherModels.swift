@@ -223,6 +223,17 @@ struct ReminderPreferences: Codable, Equatable, Sendable {
     var eveningMinutes: Int?
     var advanceMinutes: Int?
     var mutedChanges: Set<ReminderKind>?
+    var handoffDates: [String: Date]?
+
+    mutating func switchDevice(to next: ReminderDevice, at date: Date, previousSchedule: [String: Date]) {
+        guard device != next else { return }
+        // Carry only actions due before the switch. A newly discovered late event still gets its warning.
+        let cutoff = date.addingTimeInterval(-WeatherForecast.maximumAge)
+        var actions = handoffDates ?? [:]
+        actions.merge(previousSchedule) { earlier, later in min(earlier, later) }
+        handoffDates = actions.filter { $0.value > cutoff && $0.value <= date }
+        device = next
+    }
 
     var hasReminders: Bool { morningEnabled || changesEnabled || (tomorrow ?? .off) != .off }
     var leadTime: TimeInterval { TimeInterval((advanceMinutes ?? 30) * 60) }
@@ -448,7 +459,10 @@ struct WeatherReminder: Codable, Equatable, Identifiable, Sendable {
     // The same shower can move earlier or later when the forecast is revised.
     // Only precipitation actions have an onset suffix. Daily actions use their exact ID.
     func hasUnhandledAction(in handledIDs: Set<String>) -> Bool {
-        actionIDs.contains { action in
+        // Moving the morning time can attach a new warning to an already delivered report.
+        // Leave that warning to its own request, including after a device handoff.
+        if kind == .morning && handledIDs.contains(id) { return false }
+        return actionIDs.contains { action in
             if handledIDs.contains(action) { return false }
             guard changeAt != nil, let dot = action.lastIndex(of: "."),
                   let onset = Int(action[action.index(after: dot)...]) else { return true }
@@ -568,8 +582,6 @@ struct ReminderPlan: Codable, Equatable, Sendable {
         let reports = reminders.filter { $0.kind == .morning && $0.triggerAt > now && !handledIDs.contains($0.id) }
         let covered = handledIDs.union(reports.flatMap { $0.actionIDs.dropFirst() })
         return reminders.compactMap { reminder in
-            // A revised report may cover a new action even after the report itself was delivered.
-            if reminder.kind == .morning && handledIDs.contains(reminder.id) { return nil }
             guard reminder.hasUnhandledAction(in: covered),
                   let pending = reminder.scheduled(after: now), pending.triggerAt < validUntil else { return nil }
             return pending

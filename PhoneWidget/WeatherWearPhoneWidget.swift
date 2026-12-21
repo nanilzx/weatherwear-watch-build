@@ -71,35 +71,33 @@ struct PhoneOutfitContent: View {
         content.foregroundStyle(color ? Color.white : Color.primary)
     }
 
-    private var lockDetail: String {
-        if let label = card.label { return label }
-        guard let tip = card.tips.first else { return card.place }
-        return [tip.time, tip.text].compactMap { $0 }.joined(separator: " ")
-    }
-
     @ViewBuilder private var content: some View {
         switch family {
         #if os(iOS)
         case .accessoryInline:
-            Text("\(card.compactTitle) · \(lockDetail)")
+            Text("\(card.compactTitle) · \(card.lockDetail)")
         case .accessoryCircular:
             ZStack {
                 AccessoryWidgetBackground()
-                if let sample = card.sample, card.label == nil {
+                if let sample = card.sample {
                     VStack(spacing: 1) {
-                        Image(systemName: sample.outfit.layer >= .lightJacket ? "tshirt.fill" : "tshirt")
+                        if card.label != nil {
+                            Image(systemName: "clock")
+                        } else {
+                            Image(systemName: sample.outfit.layer >= .lightJacket ? "tshirt.fill" : "tshirt")
+                        }
                         Text(WeatherDisplay.degrees(sample.hour.apparentTemperature)).font(.headline)
                     }
                     .accessibilityLabel(card.compactTitle)
                 } else {
-                    Image(systemName: "arrow.clockwise")
-                    .accessibilityLabel(lockDetail)
+                    Image(systemName: card.tips.first?.symbol ?? "arrow.clockwise")
+                    .accessibilityLabel(card.lockDetail)
                 }
             }
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 3) {
                 Text(card.compactTitle).font(.headline)
-                Text(lockDetail).font(.caption)
+                Text(card.lockDetail).font(.caption)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .lineLimit(1)

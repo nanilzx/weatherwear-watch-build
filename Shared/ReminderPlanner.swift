@@ -76,6 +76,10 @@ enum ReminderPlanner {
             day = nextDay
         }
 
+        if let handoff = preferences.handoffDates, !handoff.isEmpty {
+            let handled = Set(handoff.keys)
+            reminders.removeAll { !$0.hasUnhandledAction(in: handled) }
+        }
         return ReminderPlan(
             cityName: forecast.city.displayName, timeZoneIdentifier: forecast.timeZoneIdentifier, generatedAt: now,
             fetchedAt: forecast.fetchedAt, validUntil: validUntil, todaySummary: todaySummary,
@@ -192,7 +196,7 @@ enum ReminderPlanner {
               let start = samples.first(where: { $0.hour.date == morning }) else { return nil }
 
         let today = samples.first { calendar.isDate($0.hour.date, inSameDayAs: day) && calendar.component(.hour, from: $0.hour.date) == 8 }
-        let delta = today.map { Int((start.hour.apparentTemperature - $0.hour.apparentTemperature).rounded()) }
+        let delta = today.map { start.hour.apparentTemperature - $0.hour.apparentTemperature }
         let daytime = samples.filter {
             calendar.isDate($0.hour.date, inSameDayAs: tomorrow) && (8...22).contains(calendar.component(.hour, from: $0.hour.date))
         }
@@ -203,7 +207,7 @@ enum ReminderPlanner {
 
         let title: String
         if let delta, temperatureChange {
-            title = "明早体感比今天\(delta < 0 ? "低" : "高") \(abs(delta))°"
+            title = "明早体感比今天\(delta < 0 ? "低" : "高") \(Int(abs(delta).rounded()))°"
         } else {
             title = "明早\(start.outfit.recommendation)"
         }

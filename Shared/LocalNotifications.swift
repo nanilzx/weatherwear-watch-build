@@ -46,6 +46,17 @@ final class LocalNotifications {
     private let historyKey = "weatherWear.phoneScheduleHistory.v1"
     #endif
 
+    // A request may have fallen due while the app was asleep. Keep its original time
+    // so the receiving device can apply the cutoff at the moment of handoff.
+    var actionDates: [String: Date] {
+        let history = loadHistory()
+        var dates = history.handled
+        for scheduled in history.scheduled.values {
+            for action in scheduled.actionIDs { dates[action] = scheduled.date }
+        }
+        return dates
+    }
+
     func installDelegate() {
         center.delegate = presentation
         center.setNotificationCategories([

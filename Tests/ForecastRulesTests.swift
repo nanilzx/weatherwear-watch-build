@@ -496,6 +496,45 @@ final class ForecastRulesTests: XCTestCase {
         XCTAssertEqual(filtered.reminders.map(\.kind), [.morning])
     }
 
+    func testHandoffSkipsOnlyPreviouslyDueActionsInEitherDirection() throws {
+        let forecast = makeForecast(rainHours: 16...17)
+        let switchTime = local(15).addingTimeInterval(40 * 60)
+        for previous in [ReminderDevice.phone, .watch] {
+            var preferences = ReminderPreferences(device: previous)
+            let original = ReminderPlanner.plan(for: forecast, preferences: preferences, now: local(15))
+            let rain = try XCTUnwrap(original.pending(at: local(15)).first)
+            XCTAssertEqual(rain.triggerAt, local(15).addingTimeInterval(1800))
+            let dates = Dictionary(uniqueKeysWithValues: rain.actionIDs.map { ($0, rain.triggerAt) })
+            let config = WeatherConfiguration(city: city, source: .openMeteo, preferences: preferences)
+            let transfer = WeatherTransfer(configuration: config, issuedAt: switchTime, forecast: forecast, watchActionDates: dates)
+            let received = try XCTUnwrap(WeatherTransfer.decode(transfer.encoded()))
+            let next: ReminderDevice = previous == .phone ? .watch : .phone
+            preferences.switchDevice(to: next, at: switchTime, previousSchedule: received.watchActionDates ?? [:])
+            let revised = ReminderPlanner.plan(for: forecast, preferences: preferences, now: switchTime)
+            XCTAssertTrue(revised.pending(at: switchTime).isEmpty)
+            var early = ReminderPreferences(device: previous)
+            early.switchDevice(to: next, at: local(15), previousSchedule: dates)
+            XCTAssertEqual(ReminderPlanner.plan(for: forecast, preferences: early, now: local(15)).pending(at: local(15)), [rain])
+            let unscheduled = ReminderPlanner.plan(for: forecast, preferences: .init(device: next), now: switchTime)
+            XCTAssertEqual(unscheduled.pending(at: switchTime).first?.triggerAt, switchTime.addingTimeInterval(5))
+        }
+    }
+
+    func testLockScreenKeepsStormAheadOfOverlappingShortRangeRain() throws {
+        let base = makeForecast(stormHours: 9...10)
+        var forecast = WeatherForecast(city: city, timeZoneIdentifier: "Asia/Shanghai", fetchedAt: local(7), hours: base.hours)
+        forecast.nextRain = local(9).addingTimeInterval(-300)
+        let widget = PhoneWidgetSnapshot.make(forecast: forecast, warmth: .balanced, now: local(7))
+        let fresh = widget.card(at: local(7))
+        XCTAssertEqual(fresh.tips.first?.time, "09:00")
+        XCTAssertEqual(fresh.tips.count, 1)
+        let aged = widget.card(at: local(8))
+        XCTAssertEqual(aged.label, "可能有变")
+        XCTAssertTrue(aged.lockDetail.contains("雷雨"))
+        XCTAssertTrue(aged.compactTitle.contains("23°"))
+        XCTAssertEqual(aged.link, "weatherwear://today")
+    }
+
     func testTomorrowPreviewRequiresValidNextMorningAndHonorsLocalTimeAndMode() throws {
         var forecast = makeForecast()
         var preferences = ReminderPreferences(morningEnabled: false, changesEnabled: false, tomorrow: .daily)
@@ -507,6 +546,10 @@ final class ForecastRulesTests: XCTestCase {
         XCTAssertEqual(preview()?.triggerAt, local(21).addingTimeInterval(1800))
         preferences.tomorrow = .changes
         XCTAssertNil(preview())
+        forecast.hours[forecast.hours.count - 1] = winterHour(32, feelsLike: 18.4)
+        XCTAssertNil(preview(), "4.6°C is below the threshold even though it rounds to 5°C")
+        forecast.hours[forecast.hours.count - 1] = winterHour(32, feelsLike: 18)
+        XCTAssertNotNil(preview())
         forecast.hours[forecast.hours.count - 1] = winterHour(32, feelsLike: 14)
         preferences.eveningMinutes = 22 * 60
         let alert = try XCTUnwrap(preview())

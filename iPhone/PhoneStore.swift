@@ -38,7 +38,10 @@ final class PhoneStore: ObservableObject {
 
     var reminderDevice: ReminderDevice {
         get { preferences.device ?? .phone }
-        set { preferences.device = newValue }
+        set {
+            let previous = reminderDevice == .watch ? watchActionDates : notifications.actionDates
+            preferences.switchDevice(to: newValue, at: .now, previousSchedule: previous)
+        }
     }
     var city: WeatherCity? { location.city }
     var lastLocationAt: Date? { locationFix?.timestamp }
@@ -57,6 +60,7 @@ final class PhoneStore: ObservableObject {
     private let defaults = UserDefaults.standard
     private let connection = PhoneConnection()
     private let notifications = LocalNotifications()
+    private var watchActionDates: [String: Date] = [:]
     private var schedulingTask: Task<Void, Never>?
     private var needsSchedule = false
     private var widgetInput: (forecast: WeatherForecast, warmth: WarmthPreference)?
@@ -366,6 +370,7 @@ final class PhoneStore: ObservableObject {
     }
 
     private func acceptWatch(_ transfer: WeatherTransfer) {
+        if let dates = transfer.watchActionDates { watchActionDates = dates }
         guard !keychainUnavailable else { return }
         let now = Date.now
         var latest = WeatherTransfer(configuration: configuration, issuedAt: now, forecast: forecast)

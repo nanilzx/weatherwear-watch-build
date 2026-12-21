@@ -324,6 +324,9 @@ final class WatchStore: ObservableObject {
                 let status = await notifications.update(currentPlan)
                 guard currentPlan == plan else { continue }
                 notificationStatus = status
+                if let state {
+                    connection.publishSchedule(notifications.actionDates, with: state)
+                }
                 let snapshot = WatchWidgetSnapshot(plan: currentPlan, scheduled: status.scheduled)
                 if WatchWidgetCache.write(snapshot) {
                     WidgetCenter.shared.reloadTimelines(ofKind: WatchWidgetSnapshot.kind)
@@ -342,6 +345,14 @@ private extension WeatherConfiguration {
 
 private final class WatchPlanReceiver: NSObject, WCSessionDelegate {
     @MainActor private var pending: WeatherTransfer?
+    @MainActor private var actionDates: [String: Date]?
+
+    @MainActor
+    func publishSchedule(_ dates: [String: Date], with state: WeatherTransfer) {
+        guard dates != actionDates else { return }
+        actionDates = dates
+        publish(state)
+    }
 
     @MainActor
     func discardObsoleteUpdate(for config: WeatherConfiguration) {
@@ -353,9 +364,11 @@ private final class WatchPlanReceiver: NSObject, WCSessionDelegate {
 
     @MainActor
     func publish(_ value: WeatherTransfer) {
-        pending = value
+        var update = value
+        update.watchActionDates = actionDates
+        pending = update
         guard WCSession.isSupported(), WCSession.default.activationState == .activated,
-              let data = try? value.encoded() else { return }
+              let data = try? update.encoded() else { return }
         do {
             try WCSession.default.updateApplicationContext([WeatherTransfer.contextKey: data])
             pending = nil

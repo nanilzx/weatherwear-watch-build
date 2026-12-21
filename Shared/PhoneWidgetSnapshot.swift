@@ -13,6 +13,13 @@ struct PhoneWidgetCard: Sendable {
     var sample: OutfitSnapshot?
     var sky: WeatherSky = .unavailable
     var label: String?
+    var forecastLabel: String?
+
+    var lockDetail: String {
+        if let forecastLabel { return forecastLabel }
+        guard let tip = tips.first else { return place }
+        return [tip.time, tip.text].compactMap { $0 }.joined(separator: " ")
+    }
     var link = "weatherwear://today"
     var hourly: [OutfitSnapshot] = []
     var zone: TimeZone = .current
@@ -83,7 +90,12 @@ struct PhoneWidgetSnapshot: Codable, Equatable, Sendable {
         var tips: [PhoneWidgetCard.Tip] = []
         if let current = Self.currentTip(for: sample) { tips.append(current) }
         if let onset = plan.nextRain, plan.rainHint(at: date) != nil, !sample.hour.isRaining,
-           !plan.reminders.contains(where: { $0.changeAt == onset }) {
+           !plan.reminders.contains(where: { reminder in
+               guard let change = reminder.changeAt, change > date,
+                     abs(change.timeIntervalSince(onset)) <= 5400 else { return false }
+               return reminder.kind == .rain || reminder.watchCard?.style == .rain ||
+                   reminder.watchCard?.actions.contains { $0.icon == .boots || $0.icon == .umbrella } == true
+           }) {
             let time = WeatherDisplay.upcoming(onset, in: zone, now: date)
             tips.append(.init(symbol: "umbrella", text: "可能下雨，记得带伞", time: time))
         }
@@ -98,7 +110,7 @@ struct PhoneWidgetSnapshot: Codable, Equatable, Sendable {
         }
         return PhoneWidgetCard(
             place: place, title: sample.outfit.recommendation, tips: tips, sample: sample, sky: sky,
-            label: label, link: age >= 10800 ? "weatherwear://refresh" : "weatherwear://today",
+            label: label, forecastLabel: forecastLabel, link: age >= 10800 ? "weatherwear://refresh" : "weatherwear://today",
             hourly: Array(plan.outlook.filter { $0.hour.date > max(date, sample.hour.date) }.prefix(4)), zone: zone
         )
     }

@@ -79,6 +79,8 @@ struct WeatherTransfer: Codable, Equatable, Sendable {
     var configuration: WeatherConfiguration
     var issuedAt: Date
     var forecast: WeatherForecast?
+    // Watch-to-phone only. The phone uses these dates only when changing the scheduling device.
+    var watchActionDates: [String: Date]?
 
     func encoded() throws -> Data {
         let encoder = PropertyListEncoder()
