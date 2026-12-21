@@ -132,10 +132,15 @@ struct ReminderSettingsView: View {
     private var deliverySettings: some View {
         PhoneSection(title: "提醒设备") {
             VStack(spacing: 0) {
-                Picker("安排提醒", selection: $store.reminderDevice) {
-                    ForEach(ReminderDevice.allCases, id: \.self) { device in
-                        Text(device.title).tag(device)
+                LabeledContent {
+                    Picker("安排提醒", selection: $store.reminderDevice) {
+                        ForEach(ReminderDevice.allCases, id: \.self) { device in
+                            Text(device.title).tag(device)
+                        }
                     }
+                    .labelsHidden()
+                } label: {
+                    PhoneRowLabel(title: "安排提醒", icon: "device-watch", theme: theme)
                 }
                 .phoneRow()
                 if store.reminderDevice != .watch {
@@ -212,20 +217,28 @@ struct ReminderSettingsView: View {
                     changeSettings
                 }
                 Divider().overlay(theme.border)
-                Picker("明日穿衣预告", selection: Binding(
-                    get: { store.preferences.tomorrow ?? .off },
-                    set: { store.preferences.tomorrow = $0 }
-                )) {
-                    ForEach(TomorrowMode.allCases, id: \.self) { mode in
-                        Text(mode.title).tag(mode)
+                LabeledContent {
+                    Picker("明日穿衣预告", selection: Binding(
+                        get: { store.preferences.tomorrow ?? .off },
+                        set: { store.preferences.tomorrow = $0 }
+                    )) {
+                        ForEach(TomorrowMode.allCases, id: \.self) { mode in
+                            Text(mode.title).tag(mode)
+                        }
                     }
+                    .labelsHidden()
+                } label: {
+                    PhoneRowLabel(title: "明日穿衣预告", icon: "moon-stars", theme: theme)
                 }
                 .phoneRow()
                 if (store.preferences.tomorrow ?? .off) != .off {
                     Divider().overlay(theme.border)
-                    DatePicker("预告时间", selection: eveningTime, displayedComponents: .hourAndMinute)
-                        .environment(\.timeZone, timeZone)
-                        .phoneRow()
+                    DatePicker(selection: eveningTime, displayedComponents: .hourAndMinute) {
+                        PhoneRowLabel(title: "预告时间", icon: "clock", theme: theme)
+                    }
+                    .datePickerStyle(.compact)
+                    .environment(\.timeZone, timeZone)
+                    .phoneRow()
                 }
             }
             .phonePanel(theme)
@@ -241,21 +254,28 @@ struct ReminderSettingsView: View {
 
     private var changeSettings: some View {
         Group {
-            Picker("提前提醒", selection: Binding(
-                get: { store.preferences.advanceMinutes ?? 30 },
-                set: { store.preferences.advanceMinutes = $0 }
-            )) {
-                ForEach([15, 30, 60], id: \.self) { minutes in
-                    Text("\(minutes) 分钟").tag(minutes)
+            LabeledContent {
+                Picker("提前提醒", selection: Binding(
+                    get: { store.preferences.advanceMinutes ?? 30 },
+                    set: { store.preferences.advanceMinutes = $0 }
+                )) {
+                    ForEach([15, 30, 60], id: \.self) { minutes in
+                        Text("\(minutes) 分钟").tag(minutes)
+                    }
                 }
+                .labelsHidden()
+            } label: {
+                PhoneRowLabel(title: "提前提醒", icon: "clock", theme: theme)
             }
             .phoneRow()
             Divider().overlay(theme.border)
-            DisclosureGroup("提醒类别") {
+            DisclosureGroup {
                 changeToggle("降雨、雷雨和下雪", kind: .rain)
                 changeToggle("降温和起风", kind: .layer)
                 changeToggle("回暖", kind: .warm)
                 changeToggle("防晒", kind: .sun)
+            } label: {
+                PhoneRowLabel(title: "提醒类别", icon: "adjustments-horizontal", theme: theme)
             }
             .phoneRow()
         }
