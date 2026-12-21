@@ -428,6 +428,96 @@ final class ForecastRulesTests: XCTestCase {
         }
     }
 
+    func testPhoneOnlyRetiresWatchAlertsWithoutSuppressingOutfits() throws {
+        let legacy = #"{"morningEnabled":true,"changesEnabled":true,"morningHour":7,"morningMinute":30,"warmth":"balanced"}"#
+        var preferences = try JSONDecoder().decode(ReminderPreferences.self, from: Data(legacy.utf8))
+        XCTAssertNil(preferences.device)
+        let forecast = makeForecast(rainHours: 16...17)
+        preferences.tomorrow = .daily
+        preferences.device = .phone
+        let watch = ReminderPlanner.plan(for: forecast, preferences: preferences.forWatch, now: local(6))
+        XCTAssertFalse(preferences.forWatch.hasReminders)
+        XCTAssertTrue(watch.reminders.isEmpty)
+        XCTAssertNotNil(watch.current)
+        XCTAssertTrue(preferences.hasReminders)
+        for device in [ReminderDevice.watch, .both] {
+            preferences.device = device
+            XCTAssertEqual(preferences.forWatch, preferences)
+            XCTAssertFalse(ReminderPlanner.plan(for: forecast, preferences: preferences.forWatch, now: local(6)).reminders.isEmpty)
+        }
+    }
+
+    func testPhoneWidgetUsesOnsetAndExpiresIndependentlyOfNotificationSettings() throws {
+        let forecast = makeForecast(coldHours: 19...21, rainHours: 16...17)
+        let disabled = ReminderPreferences(morningEnabled: false, changesEnabled: false)
+        XCTAssertTrue(ReminderPlanner.plan(for: forecast, preferences: disabled, now: local(6)).reminders.isEmpty)
+        let widget = PhoneWidgetSnapshot.make(forecast: forecast, warmth: disabled.warmth, now: local(6))
+        let card = widget.card(at: local(15).addingTimeInterval(31 * 60))
+        XCTAssertEqual(card.tips.map(\.time), ["16:00", "19:00"])
+        XCTAssertTrue(card.tips.first?.text.contains("带伞") == true)
+        XCTAssertFalse(widget.card(at: local(16)).tips.contains { $0.time == "16:00" })
+        let expiry = try XCTUnwrap(widget.plan.validUntil)
+        XCTAssertEqual(widget.timelineDates(from: local(6)).last, expiry)
+        XCTAssertNil(widget.card(at: expiry).sample)
+        XCTAssertEqual(widget.card(at: expiry).link, "weatherwear://refresh")
+        XCTAssertEqual(try JSONDecoder().decode(PhoneWidgetSnapshot.self, from: JSONEncoder().encode(widget)), widget)
+    }
+
+    func testShortRangeRainAndObservationChangeWidgetBetweenHours() {
+        var forecast = makeForecast()
+        forecast.observation = winterHour(6, feelsLike: 16)
+        let onset = local(6).addingTimeInterval(15 * 60)
+        forecast.nextRain = onset
+        let widget = PhoneWidgetSnapshot.make(forecast: forecast, warmth: .balanced, now: local(6))
+        XCTAssertEqual(widget.card(at: local(6)).title, "穿件卫衣哦")
+        XCTAssertEqual(widget.card(at: local(6)).tips.first?.time, "06:15")
+        // The daytime alert window starts at 08:00, but packing advice can be needed earlier.
+        let expiry = local(6).addingTimeInterval(1800)
+        XCTAssertTrue(widget.timelineDates(from: local(6)).contains(expiry))
+        XCTAssertEqual(widget.card(at: expiry).sample?.outfit.layer, .shortOrLightSleeves)
+        forecast = WeatherForecast(city: city, timeZoneIdentifier: "Asia/Shanghai", fetchedAt: local(9), hours: forecast.hours)
+        forecast.nextRain = local(9).addingTimeInterval(15 * 60)
+        let later = PhoneWidgetSnapshot.make(forecast: forecast, warmth: .balanced, now: local(9))
+        XCTAssertEqual(later.card(at: local(9)).tips.first?.time, "09:15")
+        XCTAssertTrue(later.timelineDates(from: local(9)).contains(local(9).addingTimeInterval(900)))
+    }
+
+    func testAdvanceIntervalFiltersAndReportDeduplication() throws {
+        let forecast = makeForecast(rainHours: 8...9)
+        var preferences = ReminderPreferences(morningHour: 7, morningMinute: 0, advanceMinutes: 60)
+        let plan = ReminderPlanner.plan(for: forecast, preferences: preferences, now: local(6))
+        XCTAssertEqual(plan.pending(at: local(6)).map(\.kind), [.morning])
+        XCTAssertTrue(try XCTUnwrap(plan.reminders.first { $0.kind == .morning }).phoneCopy.title.contains("伞"))
+        preferences.advanceMinutes = 15
+        let revised = ReminderPlanner.plan(for: forecast, preferences: preferences, now: local(6))
+        XCTAssertEqual(revised.pending(at: local(6)).last?.triggerAt, local(8).addingTimeInterval(-900))
+        preferences.mutedChanges = [.rain]
+        let filtered = ReminderPlanner.plan(for: forecast, preferences: preferences, now: local(6))
+        XCTAssertEqual(filtered.reminders.map(\.kind), [.morning])
+    }
+
+    func testTomorrowPreviewRequiresValidNextMorningAndHonorsLocalTimeAndMode() throws {
+        var forecast = makeForecast()
+        var preferences = ReminderPreferences(morningEnabled: false, changesEnabled: false, tomorrow: .daily)
+        func preview() -> WeatherReminder? {
+            ReminderPlanner.plan(for: forecast, preferences: preferences, now: local(20)).reminders.first
+        }
+        XCTAssertNil(preview())
+        forecast.hours.append(winterHour(32, feelsLike: 23))
+        XCTAssertEqual(preview()?.triggerAt, local(21).addingTimeInterval(1800))
+        preferences.tomorrow = .changes
+        XCTAssertNil(preview())
+        forecast.hours[forecast.hours.count - 1] = winterHour(32, feelsLike: 14)
+        preferences.eveningMinutes = 22 * 60
+        let alert = try XCTUnwrap(preview())
+        XCTAssertEqual(alert.triggerAt, local(22))
+        XCTAssertTrue(alert.title.contains("低 9°"))
+        XCTAssertTrue(alert.body.contains("薄外套"))
+        XCTAssertNil(alert.scheduled(after: local(22)))
+        preferences.tomorrow = .off
+        XCTAssertNil(preview())
+    }
+
     private func winterHour(_ hour: Int, feelsLike: Double, windy: Bool = false, code: Int = 2) -> WeatherHour {
         WeatherHour(
             date: local(hour), temperature: feelsLike + 4, apparentTemperature: feelsLike,

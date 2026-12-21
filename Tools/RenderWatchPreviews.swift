@@ -1,4 +1,5 @@
 import AppKit
+import WidgetKit
 import Foundation
 import SwiftUI
 
@@ -15,6 +16,23 @@ struct RenderWatchPreviews {
             to: output.appendingPathComponent("WeatherWear-Watch-Cold-Preview.png")
         )
         let day = PreviewExamples.changeDay()
+        let phone = PhoneWidgetSnapshot(plan: day, state: .forecast)
+        try render(
+            PreviewBoard(title: "桌面小组件", device: "iPhone") {
+                HStack(spacing: 20) {
+                    phoneWidget(phone.card(at: day.generatedAt), family: .systemSmall)
+                    phoneWidget(phone.card(at: day.generatedAt), family: .systemMedium)
+                }
+                HStack(alignment: .top, spacing: 20) {
+                    phoneWidget(phone.card(at: day.generatedAt), family: .systemLarge)
+                    VStack(spacing: 20) {
+                        phoneWidget(phone.card(at: day.generatedAt.addingTimeInterval(3 * 3600)), family: .systemSmall)
+                        phoneWidget(phone.card(at: day.validUntil ?? day.generatedAt), family: .systemSmall)
+                    }
+                }
+            },
+            to: output.appendingPathComponent("WeatherWear-iPhone-Widgets.png")
+        )
         let alerts = day.pending(at: day.generatedAt).filter { $0.kind != .morning }
         let extraAlerts = alerts.filter { $0.watchCard?.style == .warm || $0.watchCard?.style == .storm }
         let overview = examples.notifications + extraAlerts + [examples.combined]
@@ -86,6 +104,13 @@ struct RenderWatchPreviews {
         )
     }
 
+    private static func phoneWidget(_ card: PhoneWidgetCard, family: WidgetFamily) -> some View {
+        PhoneOutfitContent(card: card, family: family, color: true)
+            .padding(15)
+            .frame(width: family == .systemSmall ? 169 : 358, height: family == .systemLarge ? 358 : 169)
+            .background(card.palette.background, in: RoundedRectangle(cornerRadius: 23))
+    }
+
     @MainActor
     private static func render<Content: View>(_ view: Content, to url: URL) throws {
         let renderer = ImageRenderer(content: view.environment(\.colorScheme, .dark))
@@ -107,6 +132,7 @@ private enum RenderError: Error {
 
 private struct PreviewBoard<Content: View>: View {
     let title: String
+    var device = "Apple Watch"
     @ViewBuilder var content: Content
 
     var body: some View {
@@ -114,7 +140,7 @@ private struct PreviewBoard<Content: View>: View {
             VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 6) {
                     PreviewAppIcon()
-                    Text("带件衣 / Apple Watch")
+                    Text("带件衣 / \(device)")
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(.white.opacity(0.76))
                 }

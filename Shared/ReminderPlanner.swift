@@ -132,7 +132,7 @@ enum ReminderPlanner {
         // A morning packing suggestion compares with departure. A daytime alert needs a new onset.
         var changes = changes(
             in: comparisons, during: start..<close, now: now,
-            warmth: preferences.warmth, calendar: calendar, city: forecast.city
+            preferences: preferences, calendar: calendar, city: forecast.city
         )
         if preferences.changesEnabled {
             refineRain(&changes, forecast: forecast, available: available, calendar: calendar, window: start..<close, now: now, validUntil: validUntil)
@@ -263,11 +263,11 @@ enum ReminderPlanner {
 
     private static func changes(
         in samples: [OutfitSnapshot], during window: Range<Date>, now: Date,
-        warmth: WarmthPreference, calendar: Calendar, city: WeatherCity
+        preferences: ReminderPreferences, calendar: Calendar, city: WeatherCity
     ) -> [Change] {
         var result: [Change] = []
         var seen = Set<WatchNotificationCard.Style>()
-        var care = CareDay(warmth: warmth)
+        var care = CareDay(warmth: preferences.warmth, leadTime: preferences.leadTime)
         for (index, sample) in samples.enumerated() {
             let date = sample.hour.date
             guard window.contains(date) else { continue }
@@ -314,6 +314,7 @@ enum ReminderPlanner {
 
     private struct CareDay {
         let warmth: WarmthPreference
+        let leadTime: TimeInterval
         private var peak: Double?
         private var warmNoon = false
         private var first: WeatherHour?
@@ -321,8 +322,9 @@ enum ReminderPlanner {
         private var lowSinceFirst = Double.infinity
         private var recovered = false
 
-        init(warmth: WarmthPreference) {
+        init(warmth: WarmthPreference, leadTime: TimeInterval) {
             self.warmth = warmth
+            self.leadTime = leadTime
         }
 
         mutating func change(
@@ -403,7 +405,7 @@ enum ReminderPlanner {
                 copy = .evening
             } else if rapid {
                 copy = .rapid
-            } else if localHour >= 16 && Self.nearSunset(at: hour.date, city: city, calendar: calendar) {
+            } else if localHour >= 16 && Self.nearSunset(at: hour.date.addingTimeInterval(-leadTime), city: city, calendar: calendar) {
                 copy = .sunset
             } else {
                 copy = .gradual
@@ -416,8 +418,7 @@ enum ReminderPlanner {
         }
 
         // Approximate solar elevation at notification time. This selects wording only.
-        private static func nearSunset(at onset: Date, city: WeatherCity, calendar: Calendar) -> Bool {
-            let date = onset.addingTimeInterval(-1800)
+        private static func nearSunset(at date: Date, city: WeatherCity, calendar: Calendar) -> Bool {
             guard let day = calendar.ordinality(of: .day, in: .year, for: date) else { return false }
             let radians = Double.pi / 180
             let latitude = city.latitude * radians

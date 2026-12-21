@@ -42,6 +42,11 @@ struct PhoneWidgetSnapshot: Codable, Equatable, Sendable {
     func timelineDates(from start: Date) -> [Date] {
         var dates = Set(WatchWidgetSnapshot(plan: plan, scheduled: []).timelineDates(startingAt: start))
         if let expiry = plan.validUntil, start < expiry {
+            if let rain = plan.nextRain, rain > start && rain < expiry { dates.insert(rain) }
+            if let fetched = plan.fetchedAt {
+                let boundary = fetched.addingTimeInterval(1800)
+                if start < boundary && boundary < expiry { dates.insert(boundary) }
+            }
             for date in plan.reminders.compactMap(\.changeAt) where date > start && date < expiry {
                 dates.insert(date)
             }
@@ -77,11 +82,15 @@ struct PhoneWidgetSnapshot: Codable, Equatable, Sendable {
         }
         var tips: [PhoneWidgetCard.Tip] = []
         if let current = Self.currentTip(for: sample) { tips.append(current) }
-        for reminder in plan.reminders {
+        if let onset = plan.nextRain, plan.rainHint(at: date) != nil, !sample.hour.isRaining,
+           !plan.reminders.contains(where: { $0.changeAt == onset }) {
+            let time = WeatherDisplay.upcoming(onset, in: zone, now: date)
+            tips.append(.init(symbol: "umbrella", text: "可能下雨，记得带伞", time: time))
+        }
+        for reminder in plan.reminders where tips.count < 2 {
             guard let onset = reminder.changeAt, onset > date, calendar.isDate(onset, inSameDayAs: date),
-                  let tip = changeTip(for: reminder, onset: onset, zone: zone) else { continue }
+                  let tip = changeTip(for: reminder, onset: onset, current: sample, zone: zone) else { continue }
             tips.append(tip)
-            if tips.count >= 2 { break }
         }
         if tips.isEmpty {
             let text = sample.outfit.coldGear ?? sample.outfit.layer.pairing ?? "按现在的穿法出门就好"
@@ -106,7 +115,7 @@ struct PhoneWidgetSnapshot: Codable, Equatable, Sendable {
         return nil
     }
 
-    private func changeTip(for reminder: WeatherReminder, onset: Date, zone: TimeZone) -> PhoneWidgetCard.Tip? {
+    private func changeTip(for reminder: WeatherReminder, onset: Date, current: OutfitSnapshot, zone: TimeZone) -> PhoneWidgetCard.Tip? {
         let time = WeatherDisplay.clock(onset, in: zone)
         let future = plan.outlook.first { $0.hour.date == onset }
         let card = reminder.watchCard
@@ -124,7 +133,12 @@ struct PhoneWidgetSnapshot: Codable, Equatable, Sendable {
                 return .init(symbol: "umbrella", text: "有雨降温，带伞加衣", time: time)
             }
             let temperature = future.map { "体感 \(WeatherDisplay.degrees($0.hour.apparentTemperature))" } ?? "转凉"
-            let action = card?.style == .wind ? "风大，注意保暖" : "记得加衣"
+            let action: String
+            if let future, future.outfit.layer > current.outfit.layer && future.outfit.layer >= .sweater {
+                action = "带件\(future.outfit.compactClothing)"
+            } else {
+                action = card?.style == .wind ? "风大，注意保暖" : "记得加衣"
+            }
             return .init(symbol: "wind", text: "\(temperature)，\(action)", time: time)
         case .warm: return .init(symbol: "thermometer.sun", text: "暖和起来，热了就减一件", time: time)
         case .sun: return .init(symbol: "sun.max", text: "紫外线增强，注意防晒", time: time)

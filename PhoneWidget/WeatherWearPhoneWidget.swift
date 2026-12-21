@@ -1,6 +1,7 @@
 import SwiftUI
 import WidgetKit
 
+#if os(iOS)
 private struct OutfitEntry: TimelineEntry {
     let date: Date
     let card: PhoneWidgetCard
@@ -44,20 +45,30 @@ private struct PhoneOutfitView: View {
     @Environment(\.showsWidgetContainerBackground) private var showsBackground
     let card: PhoneWidgetCard
 
-    private var palette: WatchCardPalette {
-        if card.sample?.hour.condition == .snow { return .snow }
-        if card.sample?.outfit.layer ?? .shortSleeves >= .warmCoat && card.sky == .day { return .cold }
-        return WatchCardPalette(sky: card.sky)
-    }
-
-    private var color: Bool { showsBackground && renderingMode == .fullColor }
-
     var body: some View {
-        content
-            .foregroundStyle(color ? Color.white : Color.primary)
-            .containerBackground(for: .widget) { palette.background }
+        PhoneOutfitContent(card: card, family: family, color: showsBackground && renderingMode == .fullColor)
+            .containerBackground(for: .widget) { card.palette.background }
             .widgetURL(URL(string: card.link))
             .accessibilityElement(children: .combine)
+    }
+}
+#endif
+
+extension PhoneWidgetCard {
+    var palette: WatchCardPalette {
+        if sample?.hour.condition == .snow { return .snow }
+        if let sample, sample.outfit.layer >= .warmCoat && sky == .day { return .cold }
+        return WatchCardPalette(sky: sky)
+    }
+}
+
+struct PhoneOutfitContent: View {
+    let card: PhoneWidgetCard
+    let family: WidgetFamily
+    let color: Bool
+
+    var body: some View {
+        content.foregroundStyle(color ? Color.white : Color.primary)
     }
 
     private var lockDetail: String {
@@ -68,6 +79,7 @@ private struct PhoneOutfitView: View {
 
     @ViewBuilder private var content: some View {
         switch family {
+        #if os(iOS)
         case .accessoryInline:
             Text("\(card.compactTitle) · \(lockDetail)")
         case .accessoryCircular:
@@ -75,7 +87,7 @@ private struct PhoneOutfitView: View {
                 AccessoryWidgetBackground()
                 if let sample = card.sample, card.label == nil {
                     VStack(spacing: 1) {
-                        Image(systemName: sample.outfit.layer >= .lightJacket ? "jacket" : "tshirt")
+                        Image(systemName: sample.outfit.layer >= .lightJacket ? "tshirt.fill" : "tshirt")
                         Text(WeatherDisplay.degrees(sample.hour.apparentTemperature)).font(.headline)
                     }
                     .accessibilityLabel(card.compactTitle)
@@ -92,6 +104,7 @@ private struct PhoneOutfitView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .lineLimit(1)
             .minimumScaleFactor(0.75)
+        #endif
         case .systemSmall:
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 5) {
@@ -173,7 +186,7 @@ private struct PhoneOutfitView: View {
                 Image(systemName: tip.symbol).frame(width: 16)
                 if let time = tip.time {
                     Text(time).monospacedDigit().bold()
-                        .foregroundStyle(color ? palette.iconTint : Color.primary)
+                        .foregroundStyle(color ? card.palette.iconTint : Color.primary)
                         .widgetAccentable()
                 }
                 Text(tip.text).lineLimit(limit == 1 ? 2 : 1)
@@ -198,6 +211,7 @@ private struct PhoneOutfitView: View {
     }
 }
 
+#if os(iOS)
 @main
 struct WeatherWearPhoneWidget: Widget {
     var body: some WidgetConfiguration {
@@ -210,3 +224,4 @@ struct WeatherWearPhoneWidget: Widget {
                             .accessoryRectangular, .accessoryCircular, .accessoryInline])
     }
 }
+#endif

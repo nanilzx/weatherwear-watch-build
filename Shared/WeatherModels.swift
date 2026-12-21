@@ -483,8 +483,15 @@ struct WeatherReminder: Codable, Equatable, Identifiable, Sendable {
         var copy = self
         guard let card = watchCard else { return copy }
         if kind == .morning {
-            let items = card.actions.filter { $0.icon == .umbrella || $0.icon == .jacket }
-            copy.title = ([card.title] + items.prefix(2).map(\.title)).joined(separator: "，")
+            let items = card.actions.compactMap { action -> String? in
+                switch action.icon {
+                case .umbrella: return "带伞"
+                case .boots: return "穿防水鞋"
+                case .jacket: return action.title.hasPrefix("带") ? action.title.trimmingCharacters(in: CharacterSet(charactersIn: "哦啦呀")) : nil
+                case .sun: return nil
+                }
+            }
+            copy.title = ([card.title] + items.prefix(2)).joined(separator: "，")
             if card.freshnessWarning == nil {
                 let lines = [card.detail, card.secondaryDetail].compactMap { $0 } + card.actions.map { "\($0.timing)，\($0.title)" }
                 copy.body = lines.joined(separator: "。") + "。"
