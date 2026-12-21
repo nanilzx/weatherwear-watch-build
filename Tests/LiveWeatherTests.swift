@@ -34,6 +34,57 @@ final class LiveWeatherTests: XCTestCase {
         XCTAssertEqual(cached.card(at: time(1200)).weather?.temperature, 16)
     }
 
+    func testMorningUsesObservationValidAtDeliveryAndMentionsShortRain() throws {
+        let seven = -5.0 * 3600
+        let refresh = time(seven + 1200)
+        var data = forecast([hour(seven, 20), hour(seven + 3600, 18), hour(seven + 7200, 19)], fetched: seven + 1200)
+        data.observation = hour(seven + 900, 3)
+        data.nextRain = time(seven + 4200)
+        let revised = ReminderPlanner.plan(for: data, preferences: .init(), now: refresh)
+        let report = try XCTUnwrap(revised.reminders.first { $0.kind == .morning })
+        XCTAssertTrue(report.body.contains("羽绒服"))
+        XCTAssertTrue(report.body.contains("08:10"))
+        XCTAssertFalse(report.body.contains("没什么雨雪"))
+        XCTAssertTrue(revised.pending(at: refresh).contains { $0.kind == .rain })
+        data.observation = hour(seven, 3)
+        let fallback = ReminderPlanner.plan(for: data, preferences: .init(), now: refresh)
+        XCTAssertFalse(try XCTUnwrap(fallback.reminders.first { $0.kind == .morning }).body.contains("羽绒服"))
+    }
+
+    func testFutureOnlyRefreshPreservesAgeOfCachedMorningForecast() throws {
+        let seven = -5.0 * 3600
+        let old = forecast([hour(seven), hour(seven + 3600)], fetched: seven - 7 * 3600)
+        let first = forecast([hour(seven + 3600)], fetched: seven + 300).mergingHistory(from: old)
+        let second = forecast([hour(seven + 3600)], fetched: seven + 600).mergingHistory(from: first)
+        let result = ReminderPlanner.plan(for: second, preferences: .init(), now: second.fetchedAt)
+        let morning = try XCTUnwrap(result.reminders.first { $0.kind == .morning })
+        XCTAssertEqual(morning.departureForecastDate, old.fetchedAt)
+        XCTAssertNotNil(morning.markingOldForecast(fetchedAt: second.fetchedAt).watchCard?.freshnessWarning)
+    }
+
+    func testObservedCoolingCancelsFalseDropButKeepsHourlyForecast() throws {
+        var data = forecast([hour(0, 20), hour(3600, 15)], fetched: 1200)
+        let original = ReminderPlanner.plan(for: data, preferences: .init(), now: time(1200))
+        let cooling = try XCTUnwrap(original.reminders.first { $0.kind == .layer })
+        data.observation = hour(900, 13)
+        let revised = ReminderPlanner.plan(for: data, preferences: .init(), now: time(1200))
+        XCTAssertEqual(original.outlook, revised.outlook)
+        XCTAssertFalse(revised.reminders.contains { $0.kind == .layer })
+        XCTAssertEqual(ReminderPlan.obsoleteNotificationIDs([cooling.id], keeping: Set(revised.reminders.map(\.id))), [cooling.id])
+    }
+
+    func testChangingMorningTimeAfterDeliveryDoesNotRepeatItForNewRain() throws {
+        let seven = -5.0 * 3600
+        let data = forecast([hour(seven), hour(seven + 3600), hour(seven + 7200, code: 61)], fetched: seven)
+        let first = ReminderPlanner.plan(for: data, preferences: .init(), now: time(seven))
+        let delivered = try XCTUnwrap(first.reminders.first { $0.kind == .morning })
+        var changed = ReminderPreferences()
+        changed.morningHour = 8
+        let revised = ReminderPlanner.plan(for: data, preferences: changed, now: time(seven + 3000))
+        let pending = revised.pending(at: time(seven + 3000), handledIDs: Set(delivered.actionIDs))
+        XCTAssertEqual(pending.map(\.kind), [.rain])
+    }
+
     func testNeverPromotesAnOldPredictionIntoCurrentHourOnRefresh() {
         let old = forecast([hour(-3600), hour(0, 24), hour(3600)], fetched: -7200)
         let merged = forecast([hour(3600, 7)], fetched: 1).mergingHistory(from: old)
@@ -201,6 +252,7 @@ final class LiveWeatherTests: XCTestCase {
         let shifted = try XCTUnwrap(plan(weather).reminders.first { $0.kind == .rain })
         XCTAssertNotEqual(first.id, shifted.id)
         XCTAssertFalse(shifted.hasUnhandledAction(in: Set(first.actionIDs)))
+        XCTAssertFalse(first.hasUnhandledAction(in: Set(shifted.actionIDs)))
     }
 
     func testWidgetKeepsFutureTimeAndChangesAgeBetweenForecastBoundaries() {

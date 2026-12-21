@@ -20,6 +20,10 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>使用手表当前位置查询附近天气、调整穿衣提醒，并将预报地点同步给配对的 iPhone。</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>允许在系统唤醒手表刷新天气时获取一次位置，跨区后更新当地穿衣提醒，并同步至配对的 iPhone。</string>
 	<key>WKApplication</key>
 	<true/>
 	<key>WKCompanionAppBundleIdentifier</key>

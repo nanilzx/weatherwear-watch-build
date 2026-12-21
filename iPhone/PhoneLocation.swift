@@ -1,6 +1,8 @@
 import CoreLocation
 import Foundation
+#if os(iOS)
 import MapKit
+#endif
 
 enum PhoneLocationError: LocalizedError, Equatable {
     case permission, noFix
@@ -18,15 +20,23 @@ final class PhoneLocation: NSObject, CLLocationManagerDelegate {
     private var attemptID: UUID?
     private var manager: CLLocationManager?
     private var continuation: CheckedContinuation<CLLocation, Error>?
-    private var fixStartedAt: Date?
+    private var requestingFix = false
     private var fixTimeout: Task<Void, Never>?
     private var geocoder: CLGeocoder?
 
-    var canRefreshLastLocation: Bool {
-        Self.authorization(CLLocationManager().authorizationStatus).action(userInitiated: false) == .locate
+    var canLocateInBackground: Bool {
+        CLLocationManager().authorizationStatus == .authorizedAlways
     }
 
-    func resolve(userInitiated: Bool, previous: WeatherCity?) async throws -> WeatherCity {
+    var needsAuthorization: Bool {
+        CLLocationManager().authorizationStatus == .notDetermined
+    }
+
+    var permissionDenied: Bool {
+        Self.authorization(CLLocationManager().authorizationStatus) == .denied
+    }
+
+    func resolve(userInitiated: Bool, previous: WeatherCity?) async throws -> (place: WeatherCity, fix: LocationFix) {
         let id = UUID()
         attemptID = id
         defer { if attemptID == id { attemptID = nil } }
@@ -36,6 +46,13 @@ final class PhoneLocation: NSObject, CLLocationManagerDelegate {
             let fix = try await requestFix(userInitiated: userInitiated)
             try Task.checkCancellation()
             guard attemptID == id else { throw CancellationError() }
+
+            let metadata = LocationFix(timestamp: fix.timestamp, horizontalAccuracy: fix.horizontalAccuracy)
+            let coordinate = Self.place(at: fix.coordinate, placemark: nil, previous: previous)
+            if let previous, previous.name != "当前位置",
+               previous.distance(to: coordinate) < LocationFix.movementThreshold {
+                return (previous, metadata)
+            }
 
             let geocoder = CLGeocoder()
             self.geocoder = geocoder
@@ -52,7 +69,7 @@ final class PhoneLocation: NSObject, CLLocationManagerDelegate {
             let placemarks = try? await geocoder.reverseGeocodeLocation(fix, preferredLocale: Locale(identifier: "zh-Hans"))
             try Task.checkCancellation()
             guard attemptID == id else { throw CancellationError() }
-            return Self.place(at: fix.coordinate, placemark: placemarks?.first, previous: previous)
+            return (Self.place(at: fix.coordinate, placemark: placemarks?.first, previous: previous), metadata)
         } onCancel: {
             Task { @MainActor [weak self] in
                 if self?.attemptID == id { self?.cancel() }
@@ -70,14 +87,16 @@ final class PhoneLocation: NSObject, CLLocationManagerDelegate {
     private func requestFix(userInitiated: Bool) async throws -> CLLocation {
         try await withCheckedThrowingContinuation { continuation in
             let manager = CLLocationManager()
-            manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+            manager.desiredAccuracy = kCLLocationAccuracyKilometer
             self.continuation = continuation
             self.manager = manager
             manager.delegate = self
 
             let access = Self.authorization(manager.authorizationStatus)
             switch access.action(userInitiated: userInitiated) {
-            case .askPermission: manager.requestWhenInUseAuthorization()
+            case .askPermission:
+                setTimeout(for: manager, seconds: 30)
+                manager.requestWhenInUseAuthorization()
             case .locate: startFix(with: manager)
             case .unavailable: finishFix(.failure(PhoneLocationError.permission))
             }
@@ -93,11 +112,16 @@ final class PhoneLocation: NSObject, CLLocationManagerDelegate {
     }
 
     private func startFix(with manager: CLLocationManager) {
-        guard fixStartedAt == nil else { return }
-        fixStartedAt = .now
-        manager.startUpdatingLocation()
+        guard !requestingFix else { return }
+        requestingFix = true
+        setTimeout(for: manager, seconds: 15)
+        manager.requestLocation()
+    }
+
+    private func setTimeout(for manager: CLLocationManager, seconds: Int) {
+        fixTimeout?.cancel()
         fixTimeout = Task { [weak self, weak manager] in
-            do { try await Task.sleep(for: .seconds(15)) } catch { return }
+            do { try await Task.sleep(for: .seconds(seconds)) } catch { return }
             guard let self, let manager, self.manager === manager else { return }
             finishFix(.failure(PhoneLocationError.noFix))
         }
@@ -109,7 +133,7 @@ final class PhoneLocation: NSObject, CLLocationManagerDelegate {
         manager = nil
         fixTimeout?.cancel()
         fixTimeout = nil
-        fixStartedAt = nil
+        requestingFix = false
         let waiting = continuation
         continuation = nil
         waiting?.resume(with: result)
@@ -128,14 +152,15 @@ final class PhoneLocation: NSObject, CLLocationManagerDelegate {
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         Task { @MainActor [weak self] in
-            guard let self, self.manager === manager, let started = fixStartedAt else { return }
+            guard let self, self.manager === manager, self.requestingFix else { return }
             let now = Date.now
-            let oldest = max(started.addingTimeInterval(-10), now.addingTimeInterval(-30))
             if let fix = locations.last(where: {
-                $0.horizontalAccuracy >= 0 && CLLocationCoordinate2DIsValid($0.coordinate)
-                    && $0.timestamp >= oldest && $0.timestamp <= now.addingTimeInterval(5)
+                CLLocationCoordinate2DIsValid($0.coordinate)
+                    && LocationFix(timestamp: $0.timestamp, horizontalAccuracy: $0.horizontalAccuracy).isReliable(at: now)
             }) {
                 finishFix(.success(fix))
+            } else {
+                finishFix(.failure(PhoneLocationError.noFix))
             }
         }
     }
@@ -143,11 +168,12 @@ final class PhoneLocation: NSObject, CLLocationManagerDelegate {
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         let code = (error as? CLError)?.code
         Task { @MainActor [weak self] in
-            guard let self, self.manager === manager, code != .locationUnknown else { return }
+            guard let self, self.manager === manager else { return }
             finishFix(.failure(code == .denied ? PhoneLocationError.permission : PhoneLocationError.noFix))
         }
     }
 
+    #if os(iOS)
     static func searchPlaces(_ term: String) async throws -> [WeatherCity] {
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = term
@@ -173,6 +199,8 @@ final class PhoneLocation: NSObject, CLLocationManagerDelegate {
             )
         }
     }
+
+    #endif
 
     private static func place(at coord: CLLocationCoordinate2D, placemark: CLPlacemark?, previous: WeatherCity?) -> WeatherCity {
         let id = WeatherCity.coordinateID(latitude: coord.latitude, longitude: coord.longitude, isCurrent: true)

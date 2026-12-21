@@ -5,6 +5,7 @@ struct ReminderSettingsView: View {
     @ObservedObject var store: PhoneStore
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
+    @State private var choosingLocation = false
 
     private let timeZone = TimeZone(secondsFromGMT: 0)!
     private var theme: PhoneTheme { PhoneTheme(scheme: colorScheme) }
@@ -15,17 +16,7 @@ struct ReminderSettingsView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     notificationSettings
                     warmthSettings
-                    PhoneSection(title: "Apple Watch") {
-                        PhoneRowLabel(
-                            title: store.watchStatus.message,
-                            icon: store.watchStatus.symbol == "applewatch" ? "device-watch" : store.watchStatus.symbol,
-                            theme: theme,
-                            detail: "在手表上打开「带件衣」并允许通知，即可查看排程或发送测试提醒。",
-                            tint: theme.aqua
-                        )
-                        .phoneRow()
-                        .phonePanel(theme)
-                    }
+                    locationSettings
 
                     PhoneSection(title: "天气来源") {
                         NavigationLink {
@@ -65,6 +56,7 @@ struct ReminderSettingsView: View {
             }
             .phoneCanvas(theme)
             .navigationTitle("设置")
+            .sheet(isPresented: $choosingLocation) { CityPickerView(store: store) }
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(theme.background, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
@@ -74,6 +66,59 @@ struct ReminderSettingsView: View {
                 }
             }
         }
+    }
+
+    private var locationSettings: some View {
+        let automatic = store.location.usesCurrentLocation
+        let zone = store.plan.timeZoneIdentifier.flatMap { TimeZone(identifier: $0) } ?? .current
+        return PhoneSection(title: "定位与刷新") {
+            VStack(spacing: 0) {
+                Button {
+                    choosingLocation = true
+                } label: {
+                    HStack(spacing: 8) {
+                        PhoneRowLabel(
+                            title: store.city?.displayName ?? "选择预报地点",
+                            icon: automatic ? "current-location" : "map-pin", theme: theme,
+                            detail: automatic ? "使用当前位置" : "可选当前位置或指定城市"
+                        )
+                        Spacer(minLength: 4)
+                        PhoneGlyph(name: "chevron.right", size: 13).foregroundStyle(theme.secondary)
+                    }
+                    .phoneRow()
+                }
+                .buttonStyle(.plain)
+                Divider().overlay(theme.border)
+                Toggle(isOn: $store.watchLocationEnabled) {
+                    PhoneRowLabel(
+                        title: "允许手表自主定位", icon: "device-watch", theme: theme,
+                        detail: automatic ? "开启后请在手表上打开 App 并允许定位。移动约 3 公里后更新预报地点。" : "请先在上方选择「使用当前位置」。",
+                        tint: theme.aqua
+                    )
+                }
+                .disabled(!automatic)
+                .phoneRow()
+                Divider().overlay(theme.border)
+                VStack(spacing: 9) {
+                    LabeledContent("天气更新", value: updateTime(store.plan.fetchedAt, zone: zone))
+                    if automatic {
+                        LabeledContent("位置更新", value: updateTime(store.lastLocationAt, zone: zone))
+                    }
+                    LabeledContent("手表同步", value: store.watchStatus.message)
+                }
+                .font(.footnote.monospacedDigit())
+                .phoneRow()
+            }
+            .phonePanel(theme)
+            Text("手机和手表每次申请 5 分钟后刷新，实际时间由系统安排。")
+                .font(.footnote)
+                .foregroundStyle(theme.secondary)
+        }
+    }
+
+    private func updateTime(_ date: Date?, zone: TimeZone) -> String {
+        guard let date else { return "尚未更新" }
+        return WeatherDisplay.upcoming(date, in: zone)
     }
 
     private var notificationSettings: some View {

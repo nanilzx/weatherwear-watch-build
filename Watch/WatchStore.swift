@@ -12,8 +12,19 @@ final class WatchStore: ObservableObject {
 
     @Published private(set) var isRefreshing = false
     @Published private(set) var refreshMessage: String?
+    @Published private(set) var locationMessage: String?
+
+    var lastLocationAt: Date? { state?.configuration.locationFix?.timestamp }
+    var watchLocationEnabled: Bool {
+        state?.configuration.watchLocationSession != nil && state?.configuration.city?.isCurrentCoordinate == true
+    }
+
     private var state: WeatherTransfer?
     private var active = false
+    private var refreshAgain = false
+    private var lastForecastRequestAt: Date?
+    private var waitForPhoneUntil: Date?
+    private let locator = PhoneLocation()
     private static let credentialKey = "watchCredentialID"
     private let defaults = UserDefaults.standard
     private static let cacheKey = "weatherWear.watchPlan.v1"
@@ -49,6 +60,7 @@ final class WatchStore: ObservableObject {
 
     func receiveInBackground() async {
         let previousData = latestData
+        let previousCity = state?.configuration.city
         start()
         // The SwiftUI background callback can precede WCSession's delegate.
         for attempt in 0..<32 {
@@ -56,6 +68,9 @@ final class WatchStore: ObservableObject {
             try? await Task.sleep(nanoseconds: 150_000_000)
             receiveNewestPlan()
             if connection.finishedDelivering && (latestData != previousData || attempt >= 5) { break }
+        }
+        if state?.configuration.city != previousCity, !active {
+            await refresh(inBackground: true)
         }
         await worker?.value
     }
@@ -87,44 +102,88 @@ final class WatchStore: ObservableObject {
         await refresh()
     }
 
+    func runForegroundRefresh() async {
+        while !Task.isCancelled {
+            let now = Date.now
+            // A fetch can finish a few seconds after this loop starts. Align the next
+            // check with expiry instead of skipping an entire cycle for those seconds.
+            let next = WeatherForecast.nextRefreshDate(
+                after: now, forecast: state?.forecast, lastRequestAt: lastForecastRequestAt
+            )
+            let delay = next?.timeIntervalSince(now) ?? WeatherForecast.refreshInterval
+            do {
+                try await Task.sleep(for: .seconds(delay))
+            } catch {
+                return
+            }
+            guard active else { return }
+            await refresh()
+        }
+    }
+
     func leaveForeground() {
         active = false
+        locator.cancel()
         scheduleRefresh()
+    }
+
+    func resignActive() {
+        // The permission sheet itself can make the scene inactive. Let that request finish.
+        active = false
     }
 
     func backgroundRefresh() async {
         start()
-        scheduleRefresh()
-        await refresh()
+        defer { scheduleRefresh() }
+        await refresh(inBackground: true)
         await worker?.value
     }
 
     private func scheduleRefresh() {
         guard state?.configuration.city != nil else { return }
         WKApplication.shared().scheduleBackgroundRefresh(
-            withPreferredDate: Date.now.addingTimeInterval(30 * 60), userInfo: nil
+            withPreferredDate: Date.now.addingTimeInterval(WeatherForecast.refreshInterval), userInfo: nil
         ) { _ in }
     }
 
-    func refresh(force: Bool = false) async {
-        guard !isRefreshing else { return }
-        guard let state, let city = state.configuration.city else {
+    func refresh(force: Bool = false, inBackground: Bool = false) async {
+        guard !Task.isCancelled, !isRefreshing else { return }
+        guard state?.configuration.city != nil else {
             if force { refreshMessage = "请先在 iPhone 上选择地点并同步。" }
             return
         }
-        let config = state.configuration
-        if config.source == .qWeather && config.credentialID == nil {
+        isRefreshing = true
+        defer {
+            isRefreshing = false
+            if refreshAgain {
+                refreshAgain = false
+                if !Task.isCancelled { Task { await self.refresh(inBackground: !self.active) } }
+            }
+        }
+        await updateLocation(force: force, inBackground: inBackground)
+        if !force, let deadline = waitForPhoneUntil, deadline > .now {
+            do { try await Task.sleep(for: .seconds(deadline.timeIntervalSinceNow)) }
+            catch { return }
+        }
+        guard !Task.isCancelled, let current = state, let city = current.configuration.city else { return }
+        let config = current.configuration
+        let now = Date.now
+        if !force, current.forecast?.isRecent(at: now) == true {
+            plan = current.plan(at: now)
+            enqueueUpdate()
+            // The first interactive Keychain transfer must still work with cached weather.
+            guard active, !inBackground, let id = config.credentialID,
+                  defaults.string(forKey: Self.credentialKey) != id.uuidString else { return }
+        }
+        if !config.watchCanQuery {
             refreshMessage = "独立查询需在 iPhone 的和风天气设置中授权。"
             return
         }
-        isRefreshing = true
-        refreshMessage = nil
-        defer {
-            isRefreshing = false
-            if active, self.state?.configuration != config {
-                Task { await self.refresh() }
-            }
+        if !force, let lastForecastRequestAt,
+           (0..<WeatherForecast.refreshInterval).contains(now.timeIntervalSince(lastForecastRequestAt)) {
+            return
         }
+        refreshMessage = nil
         do {
             let credentials: QWeatherCredentials?
             if config.source == .qWeather, let id = config.credentialID {
@@ -133,11 +192,9 @@ final class WatchStore: ObservableObject {
                 credentials = nil
             }
             try Task.checkCancellation()
-            guard self.state?.configuration == config else { return }
-            if !force, let date = self.state?.forecast?.fetchedAt,
-               (0..<300).contains(Date.now.timeIntervalSince(date)), plan.observation?.live(at: .now, validUntil: plan.validUntil) != nil {
-                return
-            }
+            guard let latest = state, latest.configuration.matchesRequest(config) else { return }
+            if !force, latest.forecast?.isRecent(at: .now) == true { return }
+            lastForecastRequestAt = .now
             let incoming: WeatherForecast
             if let credentials {
                 incoming = try await QWeatherClient().forecast(for: city, credentials: credentials)
@@ -145,13 +202,40 @@ final class WatchStore: ObservableObject {
                 incoming = try await OpenMeteoClient().forecast(for: city)
             }
             try Task.checkCancellation()
-            guard var newest = self.state, newest.configuration == config, newest.accept(incoming) else { return }
+            guard var newest = state, newest.configuration.matchesRequest(config), newest.accept(incoming) else { return }
             install(newest)
             connection.publish(newest)
         } catch {
-            guard self.state?.configuration == config, !Task.isCancelled else { return }
+            guard state?.configuration.matchesRequest(config) == true, !Task.isCancelled else { return }
             if error is PairingError { refreshMessage = "首次授权请靠近 iPhone，打开两端 App 后重试。" }
             else { refreshMessage = (error as? QWeatherError)?.errorDescription ?? "更新失败，请检查网络后重试。" }
+        }
+    }
+
+    private func updateLocation(force: Bool, inBackground: Bool) async {
+        guard watchLocationEnabled, let config = state?.configuration else { return }
+        if locator.permissionDenied {
+            locationMessage = "手表未获定位权限，沿用上次地点。可在系统设置中授权。"
+            return
+        }
+        guard inBackground ? locator.canLocateInBackground : active else { return }
+        guard force || locator.needsAuthorization || config.locationFix?.isReliable(at: .now) != true else { return }
+        do {
+            let result = try await locator.resolve(userInitiated: !inBackground && active, previous: config.city)
+            guard !Task.isCancelled, var latest = state,
+                  latest.configuration.watchLocationSession == config.watchLocationSession else { return }
+            locationMessage = nil
+            guard latest.configuration.useLocation(result.place, fix: result.fix, at: .now) else { return }
+            if let forecast = latest.forecast, !latest.configuration.accepts(forecast) { latest.forecast = nil }
+            install(latest)
+            // Share the fix even when the phone alone may query the selected weather provider.
+            connection.publish(latest)
+        } catch {
+            guard !Task.isCancelled, !(error is CancellationError),
+                  state?.configuration.watchLocationSession == config.watchLocationSession else { return }
+            locationMessage = (error as? PhoneLocationError) == .permission
+                ? "手表未获定位权限，沿用上次地点。可在系统设置中授权。"
+                : "手表暂时无法定位，沿用上次地点。"
         }
     }
 
@@ -188,6 +272,15 @@ final class WatchStore: ObservableObject {
     }
 
     private func install(_ transfer: WeatherTransfer) {
+        if state?.configuration.matchesRequest(transfer.configuration) != true {
+            lastForecastRequestAt = nil
+            waitForPhoneUntil = nil
+        }
+        if state?.configuration.watchLocationSession != transfer.configuration.watchLocationSession {
+            locator.cancel()
+            locationMessage = nil
+        }
+        connection.discardObsoleteUpdate(for: transfer.configuration)
         clearRevokedCredential(transfer.configuration.credentialID)
         state = transfer
         if let data = try? transfer.encoded() { defaults.set(data, forKey: WeatherTransfer.contextKey) }
@@ -200,7 +293,7 @@ final class WatchStore: ObservableObject {
         guard let data = connection.newestData, data != latestData,
               let incoming = WeatherTransfer.decode(data) else { return }
         latestData = data
-        let changed = state?.configuration != incoming.configuration
+        let previous = state?.configuration
         if var current = state {
             guard incoming.issuedAt > current.issuedAt else { return }
             current.applyPhone(incoming)
@@ -208,9 +301,15 @@ final class WatchStore: ObservableObject {
         } else {
             install(incoming)
         }
-        if changed {
+        if let current = state, current.configuration.city != previous?.city,
+           current.configuration.watchCanQuery, current.forecast == nil {
+            waitForPhoneUntil = Date.now.addingTimeInterval(WeatherTransfer.peerRefreshGrace)
+        }
+        if let config = state?.configuration,
+           previous?.matchesRequest(config) != true || previous?.watchLocationSession != config.watchLocationSession {
             scheduleRefresh()
-            if active { Task { await self.refresh() } }
+            if isRefreshing { refreshAgain = true }
+            else if active { Task { await self.refresh() } }
         }
     }
 
@@ -234,8 +333,22 @@ final class WatchStore: ObservableObject {
     }
 }
 
+private extension WeatherConfiguration {
+    func matchesRequest(_ other: WeatherConfiguration) -> Bool {
+        city == other.city && source == other.source && credentialID == other.credentialID
+    }
+}
+
 private final class WatchPlanReceiver: NSObject, WCSessionDelegate {
     @MainActor private var pending: WeatherTransfer?
+
+    @MainActor
+    func discardObsoleteUpdate(for config: WeatherConfiguration) {
+        guard let old = pending?.configuration else { return }
+        if old.watchLocationSession != config.watchLocationSession || !old.matchesRequest(config) {
+            pending = nil
+        }
+    }
 
     @MainActor
     func publish(_ value: WeatherTransfer) {

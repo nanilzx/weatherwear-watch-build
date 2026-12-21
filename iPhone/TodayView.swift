@@ -94,7 +94,7 @@ struct TodayView: View {
         if let sample = plan.displaySnapshot(at: now) {
             forecastCard(sample, at: now, zone: zone)
         } else {
-            emptyCard
+            emptyCard(at: now)
         }
 
         if let issue = store.locationError {
@@ -305,7 +305,7 @@ struct TodayView: View {
         }
     }
 
-    private var emptyCard: some View {
+    private func emptyCard(at now: Date) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             PhoneBadge(icon: "shirt", tint: Color(red: 0.73, green: 0.85, blue: 1), size: 44)
             if store.isLocating || store.isRefreshing {
@@ -319,7 +319,8 @@ struct TodayView: View {
                 Button("选择地点") { sheet = .cities }
                     .buttonStyle(PhonePrimaryButtonStyle(theme: theme))
             } else {
-                Text("暂时没查到天气呢").font(.title2.weight(.bold))
+                let expired = store.plan.validUntil.map { now >= $0 } ?? false
+                Text(expired ? "预报已过期" : "暂时没查到天气呢").font(.title2.weight(.bold))
                 Button("再看看天气") { Task { await store.refresh(force: true) } }
                     .buttonStyle(PhonePrimaryButtonStyle(theme: theme))
             }

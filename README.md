@@ -1,6 +1,6 @@
 # 带件衣
 
-带件衣是一个 SwiftUI 穿衣提醒工具。在 iPhone 选择预报地点并同步后，Apple Watch 可以自行联网获取天气、计算穿衣建议和安排本地提醒。
+带件衣是一个 SwiftUI 穿衣提醒工具。在 iPhone 选择预报地点并同步后，Apple Watch 可以自行定位、联网获取天气、计算穿衣建议和安排本地提醒。
 
 - 默认每天当地时间 07:30，手表提醒早上怎么穿、晚些时候要不要带外套和雨具。
 - 按预报地点当地时间，手表通常提前 30 分钟提醒 08:00 至 22:00 的变化。同一小时的变化合并发送，与晨报同时触发时一起告知。若刷新预报或同步到手表时已经错过提醒时间，但离变化还有超过 5 秒，手表会尽快补排。晨报和已经开始的变化不补发。
@@ -59,9 +59,17 @@ GitHub Actions 的 `weatherwear-watchbridge-ipa` 产物提供该 IPA。在 Mac �
 
 两端显示更新时间，预报取得满 1、3、6 小时分别提示可能有变、建议刷新、数据过旧。预计送达时预报达到 6 小时的提醒也会标注。预报最多使用 36 小时，超期停止展示穿衣建议和安排提醒。
 
-iPhone 前台按 5 分钟间隔刷新，选定地点后也会申请后台刷新。使用当前位置时，打开手机 App 或下拉刷新会重新定位，暂时无法定位时沿用上次地点并显示提示。手表使用手机最近同步的位置，跨城后需用手机更新地点。手机决定地点、天气源和提醒偏好，两端只接受同地点、同来源且更新的天气。
+手机和手表前台每 5 分钟检查天气，后台每次向系统申请 5 分钟后刷新。两端复用 5 分钟内同地点、同来源的有效预报。下拉手机首页或在手表点「刷新天气」可立即查询。系统决定实际后台唤醒时间，低电量、后台刷新设置和网络状况都会影响更新。 [Apple 后台刷新](https://developer.apple.com/documentation/backgroundtasks/bgtaskrequest/earliestbegindate) · [Apple Watch Connectivity](https://developer.apple.com/documentation/watchconnectivity/transferring-data-with-watch-connectivity)
 
-打开手表 App 时会检查天气，也可点击「刷新天气」。手表向系统申请约 30 分钟后刷新。实际执行由 iOS 和 watchOS 决定，低电量、后台刷新设置和网络状况都会影响更新。 [Apple 后台刷新](https://developer.apple.com/documentation/backgroundtasks/bgtaskrequest/earliestbegindate) · [Apple Watch Connectivity](https://developer.apple.com/documentation/watchconnectivity/transferring-data-with-watch-connectivity)
+收到新天气时重新计算待发提醒，撤下失效的提醒，保留已提醒的记录。若实况在晨报触发时仍处于 30 分钟有效期内，晨报优先根据实况推荐衣物，同时参考短时降雨和后续小时预报。提醒由手表本地排程，如果系统没有在提醒前唤醒 App，就按最近一次成功更新的计划发送。
+
+## 手表自主定位
+
+1. 在 iPhone 的「设置 → 定位与刷新」点预报地点，选择「使用当前位置」。开启「允许手表自主定位」，再打开手表 App 并允许定位。此选项默认关闭。
+2. 如需在系统唤醒手表时尝试定位，在手表 App 下方点「允许后台定位」，再按系统提示授权。仅允许使用期间定位时，后台使用之前确认的地点刷新天气。定位权限与和风天气的查询授权分别管理。
+3. 两端按需单次定位，目标精度约 1 公里。自动模式下，从上次预报地点移动约 3 公里才更新查询坐标。定位暂时失败时仍使用最近有效地点。手机显示最近位置、天气更新时间和同步状态。选回手动城市后，手表收到设置就停止自主定位。
+
+位置与天气通过配对连接同步。手表可通过有网络的配对手机联网，也可使用自身的 Wi-Fi 或蜂窝网络。 [Apple 定位授权](https://developer.apple.com/documentation/corelocation/requesting-authorization-to-use-location-services)
 
 ## 验证
 

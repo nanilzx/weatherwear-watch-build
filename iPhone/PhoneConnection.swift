@@ -31,6 +31,7 @@ final class PhoneConnection: NSObject, WCSessionDelegate {
     @MainActor var onWeather: ((WeatherTransfer) -> Void)?
     @MainActor var credentials: ((UUID) -> Data?)?
     @MainActor private var latest: WeatherTransfer?
+    @MainActor private var submitted = false
     @MainActor private var started = false
 
     @MainActor
@@ -48,7 +49,9 @@ final class PhoneConnection: NSObject, WCSessionDelegate {
 
     @MainActor
     func publish(_ transfer: WeatherTransfer) {
+        if submitted, latest?.configuration == transfer.configuration, latest?.forecast == transfer.forecast { return }
         latest = transfer
+        submitted = false
         sendLatest()
     }
 
@@ -75,17 +78,21 @@ final class PhoneConnection: NSObject, WCSessionDelegate {
 
         do {
             try session.updateApplicationContext([WeatherTransfer.contextKey: latest.encoded()])
+            submitted = true
             onStatus?(.submitted)
         } catch {
+            submitted = false
             onStatus?(.retry)
         }
     }
 
     func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {
-        let failed = error != nil
+        let failed = error != nil || state != .activated
         Task { @MainActor [weak self] in
-            if failed { self?.onStatus?(.retry) }
-            else {
+            if failed {
+                self?.started = false
+                self?.onStatus?(.retry)
+            } else {
                 self?.readWeather()
                 self?.sendLatest()
             }
@@ -100,7 +107,9 @@ final class PhoneConnection: NSObject, WCSessionDelegate {
     }
 
     func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
-        Task { @MainActor [weak self] in self?.readWeather() }
+        guard let data = applicationContext[WeatherTransfer.contextKey] as? Data,
+              let transfer = WeatherTransfer.decode(data) else { return }
+        Task { @MainActor [weak self] in self?.onWeather?(transfer) }
     }
 
     // Credentials only travel in an interactive reply to this paired Watch, never in a cached context.

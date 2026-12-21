@@ -110,7 +110,7 @@ enum WeatherSky: Equatable, Sendable {
 }
 
 struct WeatherHour: Codable, Equatable, Sendable {
-    let date: Date
+    var date: Date
     let temperature: Double
     let apparentTemperature: Double
     /// Kilometers per hour. A missing gust uses the sustained wind speed.
@@ -139,6 +139,7 @@ struct WeatherForecast: Codable, Equatable, Sendable {
 
     // Keep the provider's observation time separate from download and hourly forecast times.
     var ruleBaseline: WeatherHour? = nil
+    var ruleBaselineFetchedAt: Date? = nil
     var observation: WeatherHour? = nil
     var nextRain: Date? = nil
 
@@ -391,6 +392,7 @@ struct WeatherReminder: Codable, Equatable, Identifiable, Sendable {
     var compactAction: String? = nil
     var watchCard: WatchNotificationCard? = nil
     var changeAt: Date? = nil
+    var departureForecastDate: Date? = nil
 
     var symbol: String {
         if let snow = watchCard?.snowAlertSymbol { return snow }
@@ -399,7 +401,7 @@ struct WeatherReminder: Codable, Equatable, Identifiable, Sendable {
         return kind.symbol
     }
 
-    // The same shower can move by an hour or two when the forecast is revised.
+    // The same shower can move earlier or later when the forecast is revised.
     // Only precipitation actions have an onset suffix. Daily actions use their exact ID.
     func hasUnhandledAction(in handledIDs: Set<String>) -> Bool {
         actionIDs.contains { action in
@@ -408,8 +410,9 @@ struct WeatherReminder: Codable, Equatable, Identifiable, Sendable {
                   let onset = Int(action[action.index(after: dot)...]) else { return true }
             let key = action[..<dot]
             guard key.hasSuffix(".rain") || key.hasSuffix(".storm") || key.hasSuffix(".snow") else { return true }
-            return !handledIDs.contains("\(key).\(onset - 3600)")
-                && !handledIDs.contains("\(key).\(onset - 7200)")
+            return ![-2, -1, 1, 2].contains { offset in
+                handledIDs.contains("\(key).\(onset + offset * 3600)")
+            }
         }
     }
 
@@ -424,10 +427,10 @@ struct WeatherReminder: Codable, Equatable, Identifiable, Sendable {
     }
 
     func markingOldForecast(fetchedAt: Date?) -> Self {
-        guard let fetchedAt, triggerAt.timeIntervalSince(fetchedAt) >= 6 * 3600 else { return self }
+        guard let date = departureForecastDate ?? fetchedAt, triggerAt.timeIntervalSince(date) >= 6 * 3600 else { return self }
         var copy = self
-        let note = "预报已超过 6 小时，请确认最新天气"
-        copy.body = note + "。 " + body
+        let note = "预报已满 6 小时，请先确认天气"
+        copy.body = "根据较早的预报，天气可能有变。\(body)出门前再看看最新天气吧。"
         copy.watchCard?.freshnessWarning = note
         return copy
     }
@@ -498,6 +501,8 @@ struct ReminderPlan: Codable, Equatable, Sendable {
         let reports = reminders.filter { $0.kind == .morning && $0.triggerAt > now && !handledIDs.contains($0.id) }
         let covered = handledIDs.union(reports.flatMap { $0.actionIDs.dropFirst() })
         return reminders.compactMap { reminder in
+            // A revised report may cover a new action even after the report itself was delivered.
+            if reminder.kind == .morning && handledIDs.contains(reminder.id) { return nil }
             guard reminder.hasUnhandledAction(in: covered),
                   let pending = reminder.scheduled(after: now), pending.triggerAt < validUntil else { return nil }
             return pending
@@ -512,7 +517,7 @@ struct ReminderPlan: Codable, Equatable, Sendable {
 enum WeatherDisplay {
     static func age(since date: Date, at now: Date) -> String {
         let minutes = max(0, Int(now.timeIntervalSince(date) / 60))
-        if minutes == 0 { return "刚刚更新" }
+        if minutes < 5 { return "刚刚更新" }
         return minutes < 60 ? "\(minutes) 分钟前" : "\(minutes / 60) 小时前"
     }
 

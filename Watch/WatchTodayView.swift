@@ -1,9 +1,13 @@
 import SwiftUI
 
 #if os(watchOS)
+import CoreLocation
+
 @MainActor
 struct WatchTodayView: View {
     @ObservedObject var store: WatchStore
+    @State private var permissionManager: CLLocationManager?
+    @AppStorage("requestedBackgroundLocation") private var requestedBackgroundLocation = false
 
     var body: some View {
         NavigationStack {
@@ -12,13 +16,31 @@ struct WatchTodayView: View {
                     WatchTodayContent(
                         plan: store.plan, status: store.notificationStatus, now: context.date,
                         testMessage: store.testMessage, refreshing: store.isRefreshing, refreshMessage: store.refreshMessage,
+                        locationMessage: store.locationMessage,
+                        locationDate: store.watchLocationEnabled ? store.lastLocationAt : nil,
                         refreshWeather: { Task { await store.refresh(force: true) } },
                         enableNotifications: { Task { await store.enableNotifications() } },
                         sendTestNotification: { Task { await store.testNotification() } }
                     )
                     .padding(.horizontal, 3)
                 }
+                if store.watchLocationEnabled, !requestedBackgroundLocation,
+                   let permissionManager, permissionManager.authorizationStatus == .authorizedWhenInUse {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("跨区后，手表可在系统唤醒时定位一次，更新当地提醒。")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        Button("允许后台定位") {
+                            guard store.watchLocationEnabled else { return }
+                            requestedBackgroundLocation = true
+                            permissionManager.requestAlwaysAuthorization()
+                        }
+                        .font(.footnote)
+                    }
+                    .padding(.horizontal, 3)
+                }
             }
+            .onAppear { permissionManager = CLLocationManager() }
             .navigationTitle("带件衣")
         }
     }
@@ -32,6 +54,8 @@ struct WatchTodayContent: View {
     var testMessage: String?
     var refreshing = false
     var refreshMessage: String?
+    var locationMessage: String?
+    var locationDate: Date?
     var refreshWeather: (() -> Void)? = nil
     let enableNotifications: () -> Void
     let sendTestNotification: () -> Void
@@ -54,11 +78,21 @@ struct WatchTodayContent: View {
             } else {
                 VStack(alignment: .leading, spacing: 4) {
                     statusHeading(card.title, symbol: card.symbol)
-                    Text(card.advice ?? card.detail)
+                    Text(refreshWeather != nil && plan.cityName != nil ? "点下方按钮更新天气" : (card.advice ?? card.detail))
                         .font(.footnote)
                         .foregroundStyle(.white.opacity(0.92))
                 }
                 .watchCardSurface(WatchCardPalette.unavailable.background)
+            }
+            if let locationMessage {
+                Label(locationMessage, systemImage: "location.slash")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            } else if let locationDate {
+                let zone = plan.timeZoneIdentifier.flatMap { TimeZone(identifier: $0) } ?? .current
+                Label("定位于 \(WeatherDisplay.upcoming(locationDate, in: zone, now: now))", systemImage: "location")
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
             }
             if let refreshWeather {
                 controlButton(refreshing ? "正在更新…" : "刷新天气", tint: buttonTint, action: refreshWeather)

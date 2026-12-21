@@ -50,6 +50,14 @@
 			isa = PBXBuildFile;
 			fileRef = 0D27634CAC3453242F6B0B9F /* CityPickerView.swift */;
 		};
+		946A7893E02D4A31B9E1A001 /* ForecastLocation.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 9BB26BE67BEE474390EB7711 /* ForecastLocation.swift */;
+		};
+		946A7893E02D4A31B9E1A002 /* PhoneLocation.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 9BB26BE67BEE474390EB7712 /* PhoneLocation.swift */;
+		};
 		9BB26BE67BEE474390EB7701 /* ForecastLocation.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 9BB26BE67BEE474390EB7711 /* ForecastLocation.swift */;
@@ -820,6 +828,8 @@
 				F0416C36D954418986B6C9C9 /* WatchCardPalette.swift in Sources */,
 				D2B75E1AE3131A334BD53E4F /* WatchNotifications.swift in Sources */,
 				AB01D843A6434CC63C83951E /* WatchStore.swift in Sources */,
+				946A7893E02D4A31B9E1A001 /* ForecastLocation.swift in Sources */,
+				946A7893E02D4A31B9E1A002 /* PhoneLocation.swift in Sources */,
 				F07936580267976D97190714 /* WatchTodayView.swift in Sources */,
 				6F133488F9FBC16CF1037EE9 /* WeatherWearWatchApp.swift in Sources */,
 				8BF38C72F62147BE8D33DD51 /* WeatherSync.swift in Sources */,
@@ -863,13 +873,13 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				GENERATE_INFOPLIST_FILE = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.2.0;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				INFOPLIST_FILE = iPhone/Info.plist;
@@ -888,13 +898,13 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				GENERATE_INFOPLIST_FILE = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.2.0;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				INFOPLIST_FILE = Watch/Info.plist;
@@ -914,14 +924,14 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				GENERATE_INFOPLIST_FILE = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.2.0;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				INFOPLIST_FILE = WatchWidget/Info.plist;
@@ -952,13 +962,13 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				GENERATE_INFOPLIST_FILE = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.2.0;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				INFOPLIST_FILE = iPhone/Info.plist;
@@ -977,13 +987,13 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				GENERATE_INFOPLIST_FILE = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.2.0;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				INFOPLIST_FILE = Watch/Info.plist;
@@ -1003,14 +1013,14 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				GENERATE_INFOPLIST_FILE = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.2.0;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				INFOPLIST_FILE = WatchWidget/Info.plist;

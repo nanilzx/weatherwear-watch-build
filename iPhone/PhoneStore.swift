@@ -8,9 +8,11 @@ final class PhoneStore: ObservableObject {
         (Bundle.main.object(forInfoDictionaryKey: "BGTaskSchedulerPermittedIdentifiers") as? [String])?
             .first { $0.hasSuffix(".forecast-refresh") }
         ?? (Bundle.main.bundleIdentifier ?? "org.example.weatherwear") + ".forecast-refresh"
-    private static let forecastRefreshInterval: TimeInterval = 5 * 60
-
     @Published private(set) var location: ForecastLocation
+    @Published private var locationFix: LocationFix?
+    @Published private var watchLocationSession: UUID? {
+        didSet { defaults.set(watchLocationSession?.uuidString, forKey: "watchLocationSession") }
+    }
     @Published private(set) var plan: ReminderPlan
     @Published private(set) var isRefreshing = false
     @Published private(set) var isLocating = false
@@ -30,6 +32,15 @@ final class PhoneStore: ObservableObject {
     }
 
     var city: WeatherCity? { location.city }
+    var lastLocationAt: Date? { locationFix?.timestamp }
+    var watchLocationEnabled: Bool {
+        get { watchLocationSession != nil && location.usesCurrentLocation }
+        set {
+            guard location.usesCurrentLocation, newValue != watchLocationEnabled else { return }
+            watchLocationSession = newValue ? UUID() : nil
+            rebuildPlan()
+        }
+    }
 
     let client = OpenMeteoClient()
     private let qWeather = QWeatherClient()
@@ -38,6 +49,7 @@ final class PhoneStore: ObservableObject {
     private let connection = PhoneConnection()
     private var forecast: WeatherForecast?
     private var lastForecastRequestAt: Date?
+    private var waitForWatchUntil: Date?
     private var activeRequestID: UUID?
     private var activeInBackground = false
 
@@ -54,6 +66,10 @@ final class PhoneStore: ObservableObject {
         let preferences = Self.read(ReminderPreferences.self, key: "reminderPreferences", from: defaults) ?? .init()
         self.location = location
         self.preferences = preferences
+        if location.usesCurrentLocation {
+            locationFix = Self.read(LocationFix.self, key: "lastLocationFix", from: defaults)
+            watchLocationSession = defaults.string(forKey: "watchLocationSession").flatMap(UUID.init(uuidString:))
+        }
         watchCredentialID = defaults.string(forKey: "watchCredentialID").flatMap(UUID.init(uuidString:))
         plan = .empty(cityName: location.city?.displayName, at: .now)
         let source: WeatherSource?
@@ -76,6 +92,8 @@ final class PhoneStore: ObservableObject {
         }
         connection.onStatus = { [weak self] in self?.watchStatus = $0 }
         rebuildPlan()
+        // A WatchConnectivity wake can arrive before the first foreground scene.
+        connection.start()
     }
 
     #if WEATHERWEAR_PREVIEWS && targetEnvironment(simulator)
@@ -99,13 +117,13 @@ final class PhoneStore: ObservableObject {
     func runForegroundRefresh() async {
         while !Task.isCancelled {
             let now = Date.now
-            let delay = nextAutomaticRefreshDate(after: now)?.timeIntervalSince(now) ?? Self.forecastRefreshInterval
+            let delay = nextAutomaticRefreshDate(after: now)?.timeIntervalSince(now) ?? WeatherForecast.refreshInterval
             do {
                 try await Task.sleep(for: .seconds(delay))
             } catch {
                 return
             }
-            await refreshUsingSavedLocation(inBackground: false)
+            await refresh()
         }
     }
 
@@ -117,6 +135,7 @@ final class PhoneStore: ObservableObject {
         locationError = nil
         refreshError = nil
         adopt(next)
+        rebuildPlan()
         scheduleBackgroundRefresh()
         Task { await refresh(force: true) }
     }
@@ -147,31 +166,44 @@ final class PhoneStore: ObservableObject {
             }
         }
 
-        if locationRequest != .none {
+        if location.usesCurrentLocation, locator.permissionDenied {
+            locationError = .permission
+            if !watchLocationEnabled {
+                var next = location
+                next.fallBackToManual()
+                adopt(next)
+                rebuildPlan()
+                scheduleBackgroundRefresh()
+            }
+        } else if locationRequest != .none, force || locationFix?.isReliable(at: .now) != true {
             isLocating = true
             locationError = nil
-            var next = location
             do {
-                let place = try await locator.resolve(
+                let result = try await locator.resolve(
                     userInitiated: locationRequest == .explicit, previous: location.currentCity
                 )
                 guard activeRequestID == requestID, !Task.isCancelled else { return }
-                next.setCurrent(place)
-                adopt(next)
+                var updated = configuration
+                if updated.useLocation(result.place, fix: result.fix, at: .now), let place = updated.city {
+                    var next = location
+                    next.setCurrent(place)
+                    adopt(next, fix: result.fix)
+                    rebuildPlan()
+                }
             } catch {
                 guard activeRequestID == requestID, !Task.isCancelled, !(error is CancellationError) else { return }
-                let issue = (error as? PhoneLocationError) ?? .noFix
-                locationError = issue
-                if issue == .permission {
-                    next.fallBackToManual()
-                    adopt(next)
-                }
-                // A temporary GPS failure still permits refreshing the last known city.
+                locationError = (error as? PhoneLocationError) ?? .noFix
+                // A failed one-shot request still permits refreshing the last usable place.
             }
             isLocating = false
             scheduleBackgroundRefresh()
         }
 
+        if !force, let deadline = waitForWatchUntil, deadline > .now {
+            do { try await Task.sleep(for: .seconds(deadline.timeIntervalSinceNow)) }
+            catch { return }
+            guard activeRequestID == requestID else { return }
+        }
         guard let city else { return }
         let credentials: QWeatherCredentials?
         do {
@@ -221,25 +253,12 @@ final class PhoneStore: ObservableObject {
     func runBackgroundRefresh() async {
         defer { scheduleBackgroundRefresh() }
         connection.start()
-        await refreshUsingSavedLocation(inBackground: true)
-    }
-
-    private func refreshUsingSavedLocation(inBackground: Bool) async {
-        guard !Task.isCancelled else { return }
-        if activeRequestID == nil, location.usesCurrentLocation, !locator.canRefreshLastLocation {
-            var next = location
-            next.fallBackToManual()
-            locationError = .permission
-            adopt(next)
-        }
-        await performRefresh(force: false, locationRequest: .none, inBackground: inBackground)
+        let locate = location.usesCurrentLocation && locator.canLocateInBackground
+        await performRefresh(force: false, locationRequest: locate ? .automatic : .none, inBackground: true)
     }
 
     private func nextAutomaticRefreshDate(after now: Date) -> Date? {
-        // A failed request also counts toward the automatic cadence.
-        guard let lastRequest = lastForecastRequestAt ?? forecast?.fetchedAt, lastRequest <= now else { return nil }
-        let nextRequest = lastRequest.addingTimeInterval(Self.forecastRefreshInterval)
-        return nextRequest > now ? nextRequest : nil
+        WeatherForecast.nextRefreshDate(after: now, forecast: forecast, lastRequestAt: lastForecastRequestAt)
     }
 
     func scheduleBackgroundRefresh() {
@@ -249,7 +268,7 @@ final class PhoneStore: ObservableObject {
         }
         let request = BGAppRefreshTaskRequest(identifier: Self.refreshIdentifier)
         let now = Date.now
-        request.earliestBeginDate = nextAutomaticRefreshDate(after: now) ?? now.addingTimeInterval(Self.forecastRefreshInterval)
+        request.earliestBeginDate = nextAutomaticRefreshDate(after: now) ?? now.addingTimeInterval(WeatherForecast.refreshInterval)
         do {
             try BGTaskScheduler.shared.submit(request)
         } catch {
@@ -287,30 +306,53 @@ final class PhoneStore: ObservableObject {
         Task { await refresh(force: true) }
     }
 
-    private func adopt(_ next: ForecastLocation) {
-        guard location != next else { return }
+    private func adopt(_ next: ForecastLocation, fix: LocationFix? = nil) {
         location = next
+        locationFix = fix
         save(next, key: "forecastLocation")
+        if let fix { save(fix, key: "lastLocationFix") }
+        else { defaults.removeObject(forKey: "lastLocationFix") }
+        if !next.usesCurrentLocation { watchLocationSession = nil }
         if let forecast, let city = next.city, city.matches(forecast.city, provider: forecast.provider) { return }
         clearForecast()
-        rebuildPlan()
     }
 
     private var configuration: WeatherConfiguration {
         WeatherConfiguration(city: city, source: qWeatherHost == nil ? .openMeteo : .qWeather,
-                             preferences: preferences, credentialID: watchCredentialID)
+                             preferences: preferences, credentialID: watchCredentialID,
+                             watchLocationSession: watchLocationSession, locationFix: locationFix)
     }
 
     private func acceptWatch(_ transfer: WeatherTransfer) {
-        guard !keychainUnavailable, let incoming = transfer.forecast,
-              transfer.configuration.credentialID == watchCredentialID, configuration.accepts(incoming),
-              incoming.fetchedAt <= Date.now.addingTimeInterval(60), incoming.freshUntil > .now,
-              incoming.fetchedAt > (forecast?.fetchedAt ?? .distantPast) else { return }
-        let updated = incoming.mergingHistory(from: forecast)
-        forecast = updated
-        save(updated, key: "latestForecast")
-        refreshError = nil
+        guard !keychainUnavailable else { return }
+        let now = Date.now
+        var latest = WeatherTransfer(configuration: configuration, issuedAt: now, forecast: forecast)
+        guard latest.applyWatch(transfer, at: now) else { return }
+        let moved = latest.configuration.city != city
+        if moved && !isLocating { cancelRefresh() }
+        if let fix = latest.configuration.locationFix, fix != locationFix, let place = latest.configuration.city {
+            var next = location
+            next.setCurrent(place)
+            adopt(next, fix: fix)
+            if !locator.permissionDenied { locationError = nil }
+        }
+        if let updated = latest.forecast, updated != forecast {
+            forecast = updated
+            save(updated, key: "latestForecast")
+            refreshError = nil
+        }
         rebuildPlan()
+        if moved {
+            scheduleBackgroundRefresh()
+            if forecast?.isRecent(at: now) != true {
+                let sender = transfer.configuration
+                if transfer.forecast == nil, sender.watchCanQuery,
+                   sender.source == configuration.source, sender.credentialID == watchCredentialID {
+                    waitForWatchUntil = now.addingTimeInterval(WeatherTransfer.peerRefreshGrace)
+                }
+                Task { await performRefresh(force: false, locationRequest: .none) }
+            }
+        }
     }
 
     private func cancelRefresh() {
@@ -323,6 +365,7 @@ final class PhoneStore: ObservableObject {
 
     private func clearForecast() {
         forecast = nil
+        waitForWatchUntil = nil
         lastForecastRequestAt = nil
         defaults.removeObject(forKey: "latestForecast")
     }
