@@ -53,6 +53,19 @@ struct IndependentWidgetProvider: AppIntentTimelineProvider {
     typealias Entry = WristOutfitEntry
     #endif
 
+    #if os(watchOS)
+    // watchOS 10 and 11 have no city editor. Offer usable configurations in
+    // the gallery instead of installing a widget that cannot be configured.
+    func recommendations() -> [AppIntentRecommendation<IndependentWeatherIntent>] {
+        if #available(watchOS 26.0, *) { return [] }
+        return ForecastLocation.presets.map { city in
+            var intent = IndependentWeatherIntent()
+            intent.city = WidgetCity(city: city)
+            return AppIntentRecommendation(intent: intent, description: city.displayName)
+        }
+    }
+    #endif
+
     func placeholder(in context: Context) -> Entry {
         .preview(at: .now)
     }

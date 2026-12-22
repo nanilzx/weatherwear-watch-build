@@ -19,8 +19,12 @@ struct WristOutfitEntry: TimelineEntry {
 
 extension WristOutfitEntry {
     static func notice(_ issue: WidgetNotice, at date: Date) -> Self {
+        var detail = issue.detail
+        if #unavailable(watchOS 26.0), issue == .chooseCity {
+            detail = "请添加带城市的卡片"
+        }
         let card = WatchWidgetCard(symbol: "info.circle", title: issue.title, time: nil,
-                                   detail: issue.detail, weather: nil)
+                                   detail: detail, weather: nil)
         return Self(date: date, card: card)
     }
 
@@ -116,7 +120,7 @@ private struct IndependentWeatherWidget: Widget {
             WristOutfitWidgetView(card: entry.card)
         }
         .configurationDisplayName("独立天气")
-        .description("编辑小组件选择城市，单独查询 Open-Meteo，不跟随 App。")
+        .description("选择城市，单独查询 Open-Meteo，不跟随 App。")
         .supportedFamilies([.accessoryRectangular])
     }
 }
