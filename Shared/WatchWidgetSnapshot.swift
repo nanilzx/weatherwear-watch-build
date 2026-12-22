@@ -11,7 +11,7 @@ struct WatchWidgetCard: Equatable, Sendable {
     let symbol: String
     let title: String
     let time: String?
-    let detail: String
+    var detail: String
     let weather: Weather?
     var qWeatherAttributions: [String]? = nil
     var placeName: String? = nil

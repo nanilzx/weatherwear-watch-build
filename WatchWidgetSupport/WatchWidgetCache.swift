@@ -1,23 +1,14 @@
 import Foundation
 
 enum WatchWidgetCache {
-    static func read() -> WatchWidgetSnapshot? {
-        guard let url = location else { return nil }
-        return read(from: url)
+    static func write(_ snapshot: WatchWidgetSnapshot) throws -> Bool {
+        guard let url = location else { throw CocoaError(.fileWriteNoPermission) }
+        guard read(from: url) != snapshot else { return false }
+        try JSONEncoder().encode(snapshot).write(to: url, options: .atomic)
+        return true
     }
 
-    @discardableResult
-    static func write(_ snapshot: WatchWidgetSnapshot) -> Bool {
-        guard let url = location, read(from: url) != snapshot else { return false }
-        do {
-            try JSONEncoder().encode(snapshot).write(to: url, options: .atomic)
-            return true
-        } catch {
-            return false
-        }
-    }
-
-    private static var location: URL? {
+    static var location: URL? {
         guard let identifier = Bundle.main.object(forInfoDictionaryKey: "WeatherWearSharedGroup") as? String,
               !identifier.isEmpty else { return nil }
         let identifiers = WatchWidgetSnapshot.sharedGroupIdentifiers(

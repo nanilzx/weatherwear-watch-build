@@ -19,7 +19,7 @@ struct ReminderSettingsView: View {
                     deliverySettings
                     notificationSettings
                     if store.widgetWriteFailed {
-                        Text("小组件暂时无法同步，请检查 iPhone 和小组件的 App Group 签名。")
+                        Text("小组件无法共享数据。请添加「独立天气」，长按编辑并选择城市。要跟随 App，请检查 App Group 签名。")
                             .font(.footnote)
                             .foregroundStyle(theme.secondary)
                     }

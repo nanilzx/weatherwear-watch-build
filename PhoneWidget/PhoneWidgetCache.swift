@@ -17,11 +17,6 @@ enum PhoneWidgetCache {
         return nil
     }
 
-    static func read() -> PhoneWidgetSnapshot? {
-        guard let url = location, let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode(PhoneWidgetSnapshot.self, from: data)
-    }
-
     static func write(_ snapshot: PhoneWidgetSnapshot) throws {
         guard let url = location else { throw CocoaError(.fileWriteNoPermission) }
         try JSONEncoder().encode(snapshot).write(to: url, options: .atomic)

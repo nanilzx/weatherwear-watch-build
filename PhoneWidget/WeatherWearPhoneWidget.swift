@@ -2,7 +2,7 @@ import SwiftUI
 import WidgetKit
 
 #if os(iOS)
-private struct OutfitEntry: TimelineEntry {
+struct OutfitEntry: TimelineEntry {
     let date: Date
     let card: PhoneWidgetCard
 
@@ -19,23 +19,57 @@ private struct OutfitEntry: TimelineEntry {
     }
 }
 
+extension OutfitEntry {
+    static func notice(_ issue: WidgetNotice, at date: Date) -> Self {
+        let tip = PhoneWidgetCard.Tip(symbol: "info.circle", text: issue.detail)
+        return Self(date: date, card: PhoneWidgetCard(place: "带件衣", title: issue.title, tips: [tip]))
+    }
+
+    static func independent(_ result: Result<IndependentWeather, WidgetNotice>, at date: Date) -> Self {
+        switch result {
+        case .failure(let issue): return .notice(issue, at: date)
+        case .success(let weather):
+            var card = PhoneWidgetSnapshot(plan: weather.plan, state: .forecast).card(at: date)
+            guard card.sample != nil else { return .notice(.expired, at: date) }
+            card.label = [card.label, weather.updateLabel(at: date)].compactMap { $0 }.joined(separator: " · ")
+            card.link = "weatherwear://today"
+            return Self(date: date, card: card)
+        }
+    }
+}
+
 private struct OutfitProvider: TimelineProvider {
     func placeholder(in context: Context) -> OutfitEntry { .preview(at: .now) }
 
     func getSnapshot(in context: Context, completion: @escaping (OutfitEntry) -> Void) {
         let now = Date.now
-        completion(context.isPreview ? .preview(at: now) : OutfitEntry(date: now, card: snapshot(at: now).card(at: now)))
+        if context.isPreview {
+            completion(.preview(at: now))
+            return
+        }
+        switch snapshot() {
+        case .success(let value): completion(OutfitEntry(date: now, card: value.card(at: now)))
+        case .failure(let issue): completion(.notice(issue, at: now))
+        }
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<OutfitEntry>) -> Void) {
         let now = Date.now
-        let snapshot = snapshot(at: now)
-        let entries = snapshot.timelineDates(from: now).map { OutfitEntry(date: $0, card: snapshot.card(at: $0)) }
-        completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(30 * 60))))
+        let retry = now.addingTimeInterval(30 * 60)
+        switch snapshot() {
+        case .failure(let issue):
+            completion(Timeline(entries: [.notice(issue, at: now)], policy: .after(retry)))
+        case .success(let value):
+            let entries = value.timelineDates(from: now).map { date in
+                OutfitEntry(date: date, card: value.card(at: date))
+            }
+            let policy: TimelineReloadPolicy = .after(retry)
+            completion(Timeline(entries: entries, policy: policy))
+        }
     }
 
-    private func snapshot(at date: Date) -> PhoneWidgetSnapshot {
-        PhoneWidgetCache.read() ?? PhoneWidgetSnapshot(plan: .empty(cityName: nil, at: date), state: .selectCity)
+    private func snapshot() -> Result<PhoneWidgetSnapshot, WidgetNotice> {
+        WidgetNotice.read(from: PhoneWidgetCache.location)
     }
 }
 
@@ -211,6 +245,13 @@ struct PhoneOutfitContent: View {
 
 #if os(iOS)
 @main
+struct WeatherWearPhoneWidgetBundle: WidgetBundle {
+    var body: some Widget {
+        WeatherWearPhoneWidget()
+        IndependentWeatherWidget()
+    }
+}
+
 struct WeatherWearPhoneWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: PhoneWidgetSnapshot.kind, provider: OutfitProvider()) { entry in
@@ -220,6 +261,19 @@ struct WeatherWearPhoneWidget: Widget {
         .description("现在穿什么，出门还要带什么。")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge,
                             .accessoryRectangular, .accessoryCircular, .accessoryInline])
+    }
+}
+
+private struct IndependentWeatherWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "org.weatherwear.phone-independent",
+                               intent: IndependentWeatherIntent.self,
+                               provider: IndependentWidgetProvider()) { entry in
+            PhoneOutfitView(entry: entry)
+        }
+        .configurationDisplayName("独立天气")
+        .description("编辑小组件选择城市，单独查询 Open-Meteo，不跟随 App。")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline])
     }
 }
 #endif

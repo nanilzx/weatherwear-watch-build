@@ -10,6 +10,7 @@ final class WatchStore: ObservableObject {
     @Published private(set) var notificationStatus = LocalNotificationStatus()
     @Published private(set) var testMessage: String?
 
+    @Published private(set) var widgetWriteFailed = false
     @Published private(set) var isRefreshing = false
     @Published private(set) var refreshMessage: String?
     @Published private(set) var locationMessage: String?
@@ -328,8 +329,13 @@ final class WatchStore: ObservableObject {
                     connection.publishSchedule(notifications.actionDates, with: state)
                 }
                 let snapshot = WatchWidgetSnapshot(plan: currentPlan, scheduled: status.scheduled)
-                if WatchWidgetCache.write(snapshot) {
-                    WidgetCenter.shared.reloadTimelines(ofKind: WatchWidgetSnapshot.kind)
+                do {
+                    if try WatchWidgetCache.write(snapshot) || widgetWriteFailed {
+                        WidgetCenter.shared.reloadTimelines(ofKind: WatchWidgetSnapshot.kind)
+                    }
+                    widgetWriteFailed = false
+                } catch {
+                    widgetWriteFailed = true
                 }
             }
             worker = nil

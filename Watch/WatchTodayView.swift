@@ -24,6 +24,11 @@ struct WatchTodayView: View {
                     )
                     .padding(.horizontal, 3)
                 }
+                if store.widgetWriteFailed {
+                    Text("小组件无法共享数据。请添加「独立天气」并单独选择城市，或检查 App Group 签名。")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
                 if store.watchLocationEnabled, !requestedBackgroundLocation,
                    let permissionManager, permissionManager.authorizationStatus == .authorizedWhenInUse {
                     VStack(alignment: .leading, spacing: 5) {

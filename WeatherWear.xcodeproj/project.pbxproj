@@ -4,6 +4,58 @@
 	classes = {};
 	objectVersion = 56;
 	objects = {
+		4F861DDB88424422A2E411A3 /* WidgetWeather.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 2A5F2F43E9AA4D1FABA6C717 /* WidgetWeather.swift */;
+		};
+		4764230C998A41AFB56E463B /* IndependentWidgetProvider.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 2A995BFB3A15416096BC7D64 /* IndependentWidgetProvider.swift */;
+		};
+		06589CF7F46740B7980D3746 /* ForecastLocation.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 9BB26BE67BEE474390EB7711 /* ForecastLocation.swift */;
+		};
+		D7AC10A5794A4AF8881C125A /* OpenMeteoClient.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = DCD8B852D83DE741B4AF5AE7 /* OpenMeteoClient.swift */;
+		};
+		DBF6549338624F84829798DC /* ReminderPlanner.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 0A54384EB482D4A04BAE5997 /* ReminderPlanner.swift */;
+		};
+		E1975D2D161B4B0BA716D157 /* OutfitRules.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 6A3B88508C9FC8D2982E767C /* OutfitRules.swift */;
+		};
+		48CFAF84669348EA9BFDBB97 /* WidgetWeather.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 2A5F2F43E9AA4D1FABA6C717 /* WidgetWeather.swift */;
+		};
+		522214BC79A14F89A99D87E6 /* IndependentWidgetProvider.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 2A995BFB3A15416096BC7D64 /* IndependentWidgetProvider.swift */;
+		};
+		3D2EEB70923A418792FC784D /* ForecastLocation.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 9BB26BE67BEE474390EB7711 /* ForecastLocation.swift */;
+		};
+		9CA5203577A643EFBB9AF7C9 /* OpenMeteoClient.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = DCD8B852D83DE741B4AF5AE7 /* OpenMeteoClient.swift */;
+		};
+		2A995BFB3A15416096BC7D64 /* IndependentWidgetProvider.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = IndependentWidgetProvider.swift;
+			sourceTree = "<group>";
+		};
+		2A5F2F43E9AA4D1FABA6C717 /* WidgetWeather.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = WidgetWeather.swift;
+			sourceTree = "<group>";
+		};
 		F93124861AA4F2771819263A /* LocalNotifications.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -145,6 +197,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				9CA5203577A643EFBB9AF7C9 /* OpenMeteoClient.swift in Sources */,
+				3D2EEB70923A418792FC784D /* ForecastLocation.swift in Sources */,
+				522214BC79A14F89A99D87E6 /* IndependentWidgetProvider.swift in Sources */,
+				48CFAF84669348EA9BFDBB97 /* WidgetWeather.swift in Sources */,
 				5A2883C2649F0683A4D4CF58 /* WeatherWearPhoneWidget.swift in Sources */,
 				C96DCF9D93BFB550BD77ED56 /* PhoneWidgetCache.swift in Sources */,
 				78F309BAA435B454663683A8 /* PhoneWidgetSnapshot.swift in Sources */,
@@ -219,14 +275,14 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				GENERATE_INFOPLIST_FILE = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.2.1;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				INFOPLIST_FILE = PhoneWidget/Info.plist;
@@ -246,14 +302,14 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				GENERATE_INFOPLIST_FILE = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.2.1;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				INFOPLIST_FILE = PhoneWidget/Info.plist;
@@ -852,6 +908,7 @@
 		44C7E229889FE9D1BB841A79 /* Shared */ = {
 			isa = PBXGroup;
 			children = (
+				2A5F2F43E9AA4D1FABA6C717 /* WidgetWeather.swift */,
 				3B8FFAE854499BFDADCDC74B /* PhoneWidgetSnapshot.swift */,
 				F93124861AA4F2771819263A /* LocalNotifications.swift */,
 				9BB26BE67BEE474390EB7711 /* ForecastLocation.swift */,
@@ -903,6 +960,7 @@
 		04B11DE0473D3D3B518AC26F /* WatchWidgetSupport */ = {
 			isa = PBXGroup;
 			children = (
+				2A995BFB3A15416096BC7D64 /* IndependentWidgetProvider.swift */,
 				686397C7D8C04F75A2AC43D3 /* WatchArtwork.swift */,
 				40DA425204B94D858F62AF4E /* WatchCardPalette.swift */,
 				758A0C7701C8E1256F8956A4 /* WatchWidgetCache.swift */,
@@ -1133,6 +1191,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				E1975D2D161B4B0BA716D157 /* OutfitRules.swift in Sources */,
+				DBF6549338624F84829798DC /* ReminderPlanner.swift in Sources */,
+				D7AC10A5794A4AF8881C125A /* OpenMeteoClient.swift in Sources */,
+				06589CF7F46740B7980D3746 /* ForecastLocation.swift in Sources */,
+				4764230C998A41AFB56E463B /* IndependentWidgetProvider.swift in Sources */,
+				4F861DDB88424422A2E411A3 /* WidgetWeather.swift in Sources */,
 				9276F44835B1474E200215AC /* WeatherWearWidget.swift in Sources */,
 				27DDA9F544814F72B11BF3C0 /* WatchNotificationCard.swift in Sources */,
 				649004B1CCF5443DA35F92E9 /* WatchArtwork.swift in Sources */,
@@ -1158,13 +1222,13 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				GENERATE_INFOPLIST_FILE = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.2.1;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				INFOPLIST_FILE = iPhone/Info.plist;
@@ -1184,13 +1248,13 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				GENERATE_INFOPLIST_FILE = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.2.1;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				INFOPLIST_FILE = Watch/Info.plist;
@@ -1210,14 +1274,14 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				GENERATE_INFOPLIST_FILE = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.2.1;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				INFOPLIST_FILE = WatchWidget/Info.plist;
@@ -1248,13 +1312,13 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				GENERATE_INFOPLIST_FILE = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.2.1;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				INFOPLIST_FILE = iPhone/Info.plist;
@@ -1274,13 +1338,13 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				GENERATE_INFOPLIST_FILE = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.2.1;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				INFOPLIST_FILE = Watch/Info.plist;
@@ -1300,14 +1364,14 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				GENERATE_INFOPLIST_FILE = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.2.1;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				INFOPLIST_FILE = WatchWidget/Info.plist;
