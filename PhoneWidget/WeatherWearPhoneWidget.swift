@@ -269,7 +269,7 @@ private struct IndependentWeatherWidget: Widget {
         AppIntentConfiguration(kind: "org.weatherwear.phone-independent",
                                intent: IndependentWeatherIntent.self,
                                provider: IndependentWidgetProvider()) { entry in
-            PhoneOutfitView(entry: entry)
+            PhoneOutfitView(card: entry.card)
         }
         .configurationDisplayName("独立天气")
         .description("编辑小组件选择城市，单独查询 Open-Meteo，不跟随 App。")
