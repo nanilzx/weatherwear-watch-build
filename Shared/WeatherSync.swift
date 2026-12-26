@@ -154,8 +154,8 @@ struct WeatherTransfer: Codable, Equatable, Sendable {
 extension WeatherForecast {
     static let refreshInterval: TimeInterval = 5 * 60
 
-    func isRecent(at now: Date) -> Bool {
-        (0..<Self.refreshInterval).contains(now.timeIntervalSince(fetchedAt))
+    func isRecent(at now: Date, within interval: TimeInterval = Self.refreshInterval) -> Bool {
+        (0..<interval).contains(now.timeIntervalSince(fetchedAt))
             && TimeZone(identifier: timeZoneIdentifier) != nil
             && hours.contains { $0.date.addingTimeInterval(3600) > now }
     }
@@ -193,5 +193,55 @@ extension WeatherForecast {
             result.observation = old
         }
         return result
+    }
+}
+
+// Watch-only scheduling. Keep the phone's cache and fix validation windows unchanged.
+struct WatchRefreshPolicy: Codable, Equatable, Sendable {
+    static let backgroundInterval: TimeInterval = 30 * 60
+    static let locationInterval: TimeInterval = 30 * 60
+    private(set) var lastLocationAttempt: Date?
+    private(set) var failures = 0
+    private(set) var retryAfter: Date?
+
+    func backgroundDate(at now: Date, canQuery: Bool, canLocate: Bool) -> Date? {
+        guard canQuery || canLocate else { return nil }
+        let regular = now.addingTimeInterval(Self.backgroundInterval)
+        // Location remains independent of weather outages.
+        return canLocate ? regular : max(regular, retryDeadline(at: now) ?? regular)
+    }
+
+    func shouldLocate(at now: Date, fix: LocationFix?, force: Bool) -> Bool {
+        if force { return true }
+        if let fix, fix.isValid(at: now), now.timeIntervalSince(fix.timestamp) < Self.locationInterval {
+            return false
+        }
+        guard let lastLocationAttempt else { return true }
+        return !(0..<Self.locationInterval).contains(now.timeIntervalSince(lastLocationAttempt))
+    }
+
+    mutating func recordLocationAttempt(at date: Date?) {
+        lastLocationAttempt = date
+    }
+
+    static func receivedNewWeather(_ forecast: WeatherForecast?, since previous: Date?, at now: Date) -> Bool {
+        guard let forecast, forecast.fetchedAt > (previous ?? .distantPast) else { return false }
+        return forecast.isRecent(at: now, within: backgroundInterval)
+    }
+
+    mutating func recordFailure(at now: Date) {
+        failures = min(failures + 1, 3)
+        let minutes: TimeInterval = failures == 1 ? 15 : (failures == 2 ? 30 : 60)
+        retryAfter = now.addingTimeInterval(minutes * 60)
+    }
+
+    func retryDeadline(at now: Date) -> Date? {
+        guard let retryAfter, retryAfter > now, retryAfter.timeIntervalSince(now) <= 3600 else { return nil }
+        return retryAfter
+    }
+
+    mutating func resetWeather() {
+        failures = 0
+        retryAfter = nil
     }
 }

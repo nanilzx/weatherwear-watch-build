@@ -118,7 +118,7 @@ struct ReminderSettingsView: View {
                 .phoneRow()
             }
             .phonePanel(theme)
-            Text("手机和手表每次申请 5 分钟后刷新，实际时间由系统安排。")
+            Text("手机申请 5 分钟后刷新，手表按需申请 30 分钟后刷新。实际时间由系统安排。")
                 .font(.footnote)
                 .foregroundStyle(theme.secondary)
         }

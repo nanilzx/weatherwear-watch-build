@@ -22,6 +22,65 @@ final class LocationSyncTests: XCTestCase {
                                fetchedAt: now.addingTimeInterval(-age), hours: [hour])
     }
 
+    func testWatchBackgroundWorkAndPhoneReuse() {
+        let policy = WatchRefreshPolicy()
+        XCTAssertNil(policy.backgroundDate(at: now, canQuery: false, canLocate: false))
+        for (query, locate) in [(true, false), (false, true), (true, true)] {
+            XCTAssertEqual(policy.backgroundDate(at: now, canQuery: query, canLocate: locate),
+                           now.addingTimeInterval(1800))
+        }
+        let reuse = WatchRefreshPolicy.backgroundInterval
+        XCTAssertTrue(data(city(22.5), age: 1799).isRecent(at: now, within: reuse))
+        XCTAssertFalse(data(city(22.5), age: 1800).isRecent(at: now, within: reuse))
+        XCTAssertFalse(data(city(22.5), age: -60).isRecent(at: now, within: reuse))
+        XCTAssertFalse(data(city(22.5), age: 900).isRecent(at: now))
+    }
+
+    func testWatchLocationThrottlesAttemptsAndHonoursManualRefresh() {
+        var policy = WatchRefreshPolicy()
+        XCTAssertFalse(policy.shouldLocate(at: now, fix: fix(1799), force: false))
+        XCTAssertTrue(policy.shouldLocate(at: now, fix: fix(1800), force: false))
+        XCTAssertTrue(policy.shouldLocate(at: now, fix: fix(30, accuracy: 1500), force: false))
+        policy.recordLocationAttempt(at: now)
+        XCTAssertFalse(policy.shouldLocate(at: now.addingTimeInterval(1799), fix: nil, force: false))
+        XCTAssertTrue(policy.shouldLocate(at: now.addingTimeInterval(1800), fix: nil, force: false))
+        XCTAssertTrue(policy.shouldLocate(at: now, fix: fix(1), force: true))
+        policy.recordLocationAttempt(at: nil)
+        XCTAssertTrue(policy.shouldLocate(at: now, fix: nil, force: false))
+    }
+
+    func testOnlyNewPhoneWeatherSupersedesManualFailure() {
+        let cached = data(city(22.5), age: 240)
+        let previous = cached.fetchedAt
+        XCTAssertFalse(WatchRefreshPolicy.receivedNewWeather(cached, since: previous, at: now))
+        XCTAssertFalse(WatchRefreshPolicy.receivedNewWeather(nil, since: previous, at: now))
+        XCTAssertFalse(WatchRefreshPolicy.receivedNewWeather(data(city(22.5), age: 1800), since: nil, at: now))
+        XCTAssertTrue(WatchRefreshPolicy.receivedNewWeather(data(city(22.5), age: 10), since: previous, at: now))
+    }
+
+    func testWatchRetrySurvivesRelaunchAndResets() throws {
+        var policy = WatchRefreshPolicy()
+        policy.recordLocationAttempt(at: now)
+        var time = now
+        for wait: TimeInterval in [900, 1800, 3600, 3600] {
+            policy.recordFailure(at: time)
+            policy = try JSONDecoder().decode(WatchRefreshPolicy.self, from: JSONEncoder().encode(policy))
+            let retry = time.addingTimeInterval(wait)
+            XCTAssertEqual(policy.retryDeadline(at: time), retry)
+            XCTAssertNil(policy.retryDeadline(at: retry))
+            XCTAssertEqual(policy.backgroundDate(at: time, canQuery: true, canLocate: false),
+                           time.addingTimeInterval(max(1800, wait)))
+            XCTAssertEqual(policy.backgroundDate(at: time, canQuery: true, canLocate: true),
+                           time.addingTimeInterval(1800))
+            time = retry
+        }
+        policy.resetWeather()
+        XCTAssertNil(policy.retryAfter)
+        XCTAssertEqual(policy.lastLocationAttempt, now)
+        policy.recordFailure(at: time)
+        XCTAssertEqual(policy.retryDeadline(at: time), time.addingTimeInterval(900))
+    }
+
     func testFiveMinuteReuseAndFixQuality() {
         XCTAssertEqual(WeatherForecast.refreshInterval, 300)
         XCTAssertTrue(data(city(22.5), age: 299).isRecent(at: now))

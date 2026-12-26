@@ -88,7 +88,7 @@ GitHub Actions 的 `weatherwear-watchbridge-ipa` 产物提供该 IPA。在 Mac �
 
 两端显示更新时间，预报取得满 1、3、6 小时分别提示可能有变、建议刷新、数据过旧。预计送达时预报达到 6 小时的提醒也会标注。预报最多使用 36 小时，超期停止展示穿衣建议和安排提醒。
 
-手机和手表前台每 5 分钟检查天气，后台每次向系统申请 5 分钟后刷新。两端复用 5 分钟内同地点、同来源的有效预报。下拉手机首页或在手表点「刷新天气」可立即查询。系统决定实际后台唤醒时间，低电量、后台刷新设置和网络状况都会影响更新。 [Apple 后台刷新](https://developer.apple.com/documentation/backgroundtasks/bgtaskrequest/earliestbegindate) · [Apple Watch Connectivity](https://developer.apple.com/documentation/watchconnectivity/transferring-data-with-watch-connectivity)
+手机和手表前台每 5 分钟检查天气，手机后台申请 5 分钟后刷新。手表有独立查询或后台定位任务时，通常申请 30 分钟后刷新。手表后台优先复用 30 分钟内同地点、同来源的有效预报，前台复用窗口为 5 分钟。手表查天气连续失败时，自动重试至少等待 15、30、60 分钟，之后每次至少等待 60 分钟。收到新的有效预报或切换查询地点、天气来源、授权配置后重置等待。下拉手机首页或在手表点「刷新天气」可立即查询。系统决定实际后台唤醒时间，低电量、后台刷新设置和网络状况都会影响更新。 [Apple 后台刷新](https://developer.apple.com/documentation/backgroundtasks/bgtaskrequest/earliestbegindate) · [Apple Watch Connectivity](https://developer.apple.com/documentation/watchconnectivity/transferring-data-with-watch-connectivity)
 
 收到新天气时重新计算待发提醒，撤下失效的提醒，保留已提醒的记录。若实况在晨报触发时仍处于 30 分钟有效期内，晨报优先根据实况推荐衣物，同时参考短时降雨和后续小时预报。提醒由选中的设备本地排程，如果系统没有在提醒前唤醒 App，就按最近一次成功更新的计划发送。
 
@@ -96,7 +96,7 @@ GitHub Actions 的 `weatherwear-watchbridge-ipa` 产物提供该 IPA。在 Mac �
 
 1. 在 iPhone 的「设置 → 定位与刷新」点预报地点，选择「使用当前位置」。开启「允许手表自主定位」，再打开手表 App 并允许定位。此选项默认关闭。
 2. 如需在系统唤醒手表时尝试定位，在手表 App 下方点「允许后台定位」，再按系统提示授权。仅允许使用期间定位时，后台使用之前确认的地点刷新天气。定位权限与和风天气的查询授权分别管理。
-3. 两端按需单次定位，目标精度约 1 公里。自动模式下，从上次预报地点移动约 3 公里才更新查询坐标。定位暂时失败时仍使用最近有效地点。手机显示最近位置、天气更新时间和同步状态。选回手动城市后，手表收到设置就停止自主定位。
+3. 两端按需单次定位，目标精度约 1 公里。手表自动定位通常至少间隔 30 分钟，地点不变时无需单独发送定位结果。自动模式下，从上次预报地点移动约 3 公里才更新查询坐标。定位暂时失败时仍使用最近有效地点。手机显示最近位置、天气更新时间和同步状态。选回手动城市后，手表收到设置就停止自主定位。
 
 位置与天气通过配对连接同步。手表可通过有网络的配对手机联网，也可使用自身的 Wi-Fi 或蜂窝网络。 [Apple 定位授权](https://developer.apple.com/documentation/corelocation/requesting-authorization-to-use-location-services)
 
